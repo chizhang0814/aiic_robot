@@ -127,8 +127,10 @@ def run() -> None:
     st.db.execute("INSERT INTO contacts(userid,name,dept,enabled,created_at) VALUES(?,?,?,?,?)",
                   ("u1", "U1", None, 1, 0.0))
     owed = coverage.owed_workdays(st, onto, "u1", "2026-06-21", n=3)
+    assert owed, "owed_workdays 应返回非空欠报日"
     prompt = ingest._build_prompt(onto, "u1", "2026-06-21", "x", owed)
     assert "暂未接入" not in prompt
+    assert owed[0] in prompt, prompt
     print("[OK] 回填日期改由 owed_workdays 派生喂入 prompt")
     st.close()
 

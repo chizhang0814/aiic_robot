@@ -2,8 +2,8 @@
 新项目/低置信进提案队列（action_log status=proposed）。
 
 P6 增强：
-- 真实接入"待补报日期"（expected_logs）：晚回复/几天后回复时，skill 据此把内容回填到欠报的那几天；
-- 抽取落库后把对应日期标记 reported、请假日期标记 leave——提醒任务据此跳过；
+- 待补报日期由 Ontology（Activity/Leave）经 coverage.owed_workdays 现推：晚回复/几天后回复时，skill 据此把内容回填到欠报的那几天；
+- 覆盖与回填均从本体派生，无需单独标记状态表；
 - Task 聚合：活动按 task_title 归入项目内的任务对象，维护任务跨度(started_on/last_on)。
 """
 from __future__ import annotations
@@ -155,7 +155,7 @@ async def ingest_message(config: Config, storage: Storage, onto: OntologyService
 
     person = _ensure_person(onto, person_uid)
 
-    # 请假 → Leave 对象 + leave_of + 标记 expected_logs（提醒据此跳过）
+    # 请假 → Leave 对象(含 period) + leave_of（覆盖情况由 coverage 现推，无需标记状态表）
     leave_fact = None
     if data.get("is_leave") and data.get("leave", {}).get("start_date"):
         lv = data["leave"]
