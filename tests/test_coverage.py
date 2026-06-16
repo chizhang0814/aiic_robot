@@ -106,9 +106,20 @@ def test_missing_report_lists_silent_people() -> None:
     print("[OK] missing_report：仅列出当天既没工作也没请假的人（姓名+userid）")
 
 
+def test_daily_missing_scope_default_date() -> None:
+    # 验证 service 用的辅助：scope 无 date 时回退当天本地日期
+    from src.webapp import service
+    import time
+    today = time.strftime("%Y-%m-%d", time.localtime())
+    assert service._daily_missing_date({"type": "daily_missing"}) == today
+    assert service._daily_missing_date({"type": "daily_missing", "date": "2026-06-01"}) == "2026-06-01"
+    print("[OK] daily_missing scope 日期解析")
+
+
 if __name__ == "__main__":
     test_covered_by_activity_and_leave()
     test_owed_workdays_skips_weekends_and_covered()
     test_owed_workdays_floor_at_contact_created()
     test_missing_report_lists_silent_people()
+    test_daily_missing_scope_default_date()
     print("\ncoverage 测试通过 [PASS]")

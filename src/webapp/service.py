@@ -181,12 +181,28 @@ def _format_messages(msgs: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _daily_missing_date(scope: dict) -> str:
+    """daily_missing 的目标日期：scope.date 优先，否则当天本地日期。"""
+    d = (scope or {}).get("date")
+    if d and d != "today":
+        return d
+    return time.strftime("%Y-%m-%d", time.localtime())
+
+
 async def run_analysis(bridge: Bridge, analysis_id: int) -> None:
     st, cfg = bridge.storage, bridge.config
     st.set_analysis_running(analysis_id)
     a = st.get_analysis(analysis_id)
     try:
         scope = json.loads(a["scope_json"])
+        if scope.get("type") == "daily_missing":
+            from ..knowledge.coverage import missing_report
+            from ..ontology.service import OntologyService
+            day = _daily_missing_date(scope)
+            text, count = missing_report(st, OntologyService(st.db), day)
+            st.finish_analysis(analysis_id, "done", result=text, msg_count=count)
+            log.info("漏报检查完成 id=%s day=%s missing=%d", analysis_id, day, count)
+            return
         # 知识图谱问答：用查询 Agent 多步遍历 ontology 作答
         if scope.get("type") == "ontology":
             from ..ontology.agent import answer_question
