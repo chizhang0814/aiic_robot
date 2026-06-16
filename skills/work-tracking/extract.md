@@ -23,6 +23,10 @@
   （如"这几天都在…""周一周二做了…"），把 work_dates 填成对应的待补日期；
   若只是常规今日日报，则忽略待补日期、照常填今天。
 - 请假：表达请假则 is_leave=true 并给 leave.start_date/end_date（单天起止相同）。
+  - 半天请假：识别「上午/上半天请假」→ leave.period=am；「下午/下半天请假」→ pm；整天或没说时段 → full；半天时 start_date==end_date。
+  - 多天请假 period=full。
+- 意图 intent（数组，可多选）：汇报工作→report；请假→leave；提问（如「收到了吗」「MJKY 卡在哪」「我这周报了几天」）→question；纯问候/闲聊（如「你好」）→chitchat。
+- question_text：若 intent 含 question，填一句归一化的问题；否则 null。注意：工作条目里的「上午/下午」只是叙述，照常归入当天，不影响 intent。
 - 每条 entry 给 confidence(0~1)，不确定就给低分。
 
 # 示例
@@ -33,6 +37,9 @@
     {"project_ref":null,"task_text":"报销","category":"admin","status":"done","blocker_text":null,...},
     {"project_ref":"DTP","task_text":"调试推理服务","category":"tech","status":"blocked","blocker_text":"显存不够",...}]
 - 「我请两天假」→ is_leave:true, leave:{"start_date":"{today}","end_date":"次日"}, entries:[]
+- 「下午请假」→ is_leave:true, leave:{"start_date":"{today}","end_date":"{today}","period":"pm"}, intent:["leave"], question_text:null, entries:[]
+- 「你好，你收到我昨天的日报了吗?」→ is_leave:false, leave:null, intent:["question"], question_text:"我昨天的日报收到了吗", entries:[]
+- 「上午做了MJKY联调，下午请假」→ is_leave:true, leave:{"start_date":"{today}","end_date":"{today}","period":"pm"}, intent:["report","leave"], question_text:null, entries:[{"project_ref":"MJKY","task_text":"联调","task_title":"联调","category":"tech","status":"doing","blocker_text":null,"work_dates":["{today}"],"date_basis":"inferred","confidence":0.7}]
 
 # 输出
 严格输出符合 extract.schema.json 的 JSON 对象，不要任何解释、不要 markdown 代码块。
