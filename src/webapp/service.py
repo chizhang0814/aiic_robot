@@ -64,7 +64,7 @@ async def execute_job(bridge: Bridge, job_id: int) -> None:
 
 
 async def run_reminder(bridge: Bridge, job: dict, recipients) -> None:
-    """日报提醒：周末不发；请假/已报的人跳过；发出后登记 expected_logs 待报。"""
+    """日报提醒：周末不发；当天已有工作/请假（从 Ontology 现推）的人跳过。"""
     st = bridge.storage
     now = time.localtime()
     if now.tm_wday >= 5:   # 周六/周日（cron 建议也配 1-5，这里双保险）
@@ -72,14 +72,15 @@ async def run_reminder(bridge: Bridge, job: dict, recipients) -> None:
         return
     today = time.strftime("%Y-%m-%d", now)
     from ..campaign import MAX_RETRY, RETRY_ERRCODES, RETRY_WAIT, SEND_GAP
+    from ..knowledge.coverage import covered_userids
+    from ..ontology.service import OntologyService
+    covered = covered_userids(OntologyService(st.db), today)
     sent = skipped = 0
     pending = []
     for uid in st.resolve_recipients(recipients):
-        row = st.get_expected(uid, today)
-        if row and row["status"] in ("reported", "leave"):
+        if uid in covered:          # 当天已有工作或请假 → 不再提醒
             skipped += 1
             continue
-        st.ensure_pending(uid, today)
         pending.append((uid, 0))
     while pending:   # 串行 + 间隔发送；命中机器人级限频(846607)等窗口恢复后重试
         retry = []
@@ -89,7 +90,6 @@ async def run_reminder(bridge: Bridge, job: dict, recipients) -> None:
                 ack = await bridge.client.send_markdown(uid, job["message"])
                 code = ack.get("errcode", 0)
                 if code == 0:
-                    st.set_reminded(uid, today)
                     sent += 1
                 elif code in RETRY_ERRCODES and att + 1 < MAX_RETRY:
                     retry.append((uid, att + 1))
