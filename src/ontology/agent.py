@@ -71,6 +71,10 @@ def _filter_obs(observation, allowed: set):
     if isinstance(observation, list):
         return [x for x in observation if not (isinstance(x, dict) and "id" in x)
                 or x["id"] in allowed]
+    if isinstance(observation, dict) and "ambiguous" in observation:
+        kept = [c for c in observation["ambiguous"]
+                if isinstance(c, dict) and c.get("id") in allowed]
+        return {"ambiguous": kept} if kept else None
     if isinstance(observation, dict) and "id" in observation:
         if observation["id"] not in allowed:
             return None
@@ -132,7 +136,10 @@ def answer_question(config: Config, onto: OntologyService, question: str,
                     viewer_userid: str | None = None, restricted: bool = False) -> dict:
     """返回 {answer, steps}。steps 为工具调用轨迹（可存/可展示）。
     restricted=True 时只允许看到与 viewer_userid 可达的对象（工具层硬过滤）。"""
-    allowed = _allowed_ids(onto, viewer_userid) if (restricted and viewer_userid) else None
+    if restricted:
+        allowed = _allowed_ids(onto, viewer_userid) if viewer_userid else set()
+    else:
+        allowed = None
     transcript = []
     for step in range(MAX_STEPS):
         user = (f"{_overview(onto)}\n\n问题：{question}\n\n"

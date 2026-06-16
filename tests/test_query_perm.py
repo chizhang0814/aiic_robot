@@ -67,7 +67,21 @@ def test_allowed_ids_unknown_person_empty() -> None:
     print("[OK] 无此人 → 空白名单（问不出他人数据）")
 
 
+def test_filter_obs_ambiguous_shape() -> None:
+    # find_object 的 {"ambiguous":[...]} 形态必须按白名单过滤，不能泄露他人
+    allowed = {1, 2}
+    obs = {"ambiguous": [{"id": 1, "title": "mine"}, {"id": 9, "title": "theirs"}]}
+    out = agent._filter_obs(obs, allowed)
+    assert out == {"ambiguous": [{"id": 1, "title": "mine"}]}, out
+    # 全部不可见 → None
+    assert agent._filter_obs({"ambiguous": [{"id": 9, "title": "x"}]}, allowed) is None
+    # 管理员(allowed=None) 不过滤
+    assert agent._filter_obs(obs, None) == obs
+    print("[OK] _filter_obs 过滤 find_object 的 ambiguous 形态")
+
+
 if __name__ == "__main__":
     test_allowed_ids_scope_to_self()
     test_allowed_ids_unknown_person_empty()
+    test_filter_obs_ambiguous_shape()
     print("\n权限过滤测试通过 [PASS]")
