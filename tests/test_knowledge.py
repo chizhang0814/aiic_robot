@@ -79,17 +79,18 @@ def run() -> None:
     assert len(onto.query_objects(type="Activity")) == before + 2, "多天未展开"
     print("[OK] 多天覆盖展开为按天 Activity")
 
-    # 4) 请假 → Leave 对象 + leave_of + expected_logs 标 leave（提醒据此跳过）
-    _patch({"is_leave": True, "leave": {"start_date": "2026-06-14", "end_date": "2026-06-15"},
-            "entries": []})
-    asyncio.run(ingest.ingest_message(cfg, st, onto, body("我请假两天", msgid="m4"), TS))
+    # 4) 请假 → Leave 对象(带 period) + leave_of；ingest 返回 intent/facts
+    _patch({"is_leave": True,
+            "leave": {"start_date": "2026-06-14", "end_date": "2026-06-15", "period": "full"},
+            "intent": ["leave"], "question_text": None, "entries": []})
+    res = asyncio.run(ingest.ingest_message(cfg, st, onto, body("我请假两天", msgid="m4"), TS))
     lv = onto.query_objects(type="Leave")
     assert len(lv) == 1 and lv[0]["props"]["start_date"] == "2026-06-14"
+    assert lv[0]["props"]["period"] == "full"
     nb = onto.neighbors(lv[0]["id"])
     assert any(n["link"] == "leave_of" and n["object"]["title"] == "u1" for n in nb["out"])
-    assert st.get_expected("u1", "2026-06-14")["status"] == "leave"
-    assert st.get_expected("u1", "2026-06-15")["status"] == "leave"
-    print("[OK] 请假 → Leave 对象 + leave_of + expected_logs 标 leave")
+    assert "leave" in res["intent"] and "请假" in res["facts"]
+    print("[OK] 请假 → Leave(period) + leave_of + ingest 返回 intent/facts")
 
     # 5) Task 聚合：同名任务跨两条消息归并，跨度 started_on~last_on 正确扩展
     _patch({"is_leave": False, "leave": None, "entries": [
@@ -112,14 +113,23 @@ def run() -> None:
     assert len(ins) == 2, ins
     print("[OK] Task 聚合：同名归并 + 跨度 2026-06-16~18 + 状态更新 + 活动挂接")
 
-    # 6) 抽取落库 → expected_logs 标 reported（含回填日期）
-    assert st.get_expected("u1", "2026-06-16")["status"] == "reported"
-    assert st.get_expected("u1", "2026-06-18")["status"] == "reported"
-    # 待补日期被喂进 prompt（不再是占位符）
-    st.ensure_pending("u1", "2026-06-20")
-    prompt = ingest._build_prompt(onto, "u1", "2026-06-21", "x", st.pending_dates("u1"))
-    assert "2026-06-20" in prompt and "暂未接入" not in prompt
-    print("[OK] 日报落库标 reported + 待补日期真实喂给抽取 prompt")
+    # 6) 半天请假：period=pm
+    _patch({"is_leave": True,
+            "leave": {"start_date": "2026-06-19", "end_date": "2026-06-19", "period": "pm"},
+            "intent": ["leave"], "question_text": None, "entries": []})
+    asyncio.run(ingest.ingest_message(cfg, st, onto, body("下午请假", msgid="m7"), TS))
+    pm = [l for l in onto.query_objects(type="Leave") if l["props"].get("period") == "pm"]
+    assert len(pm) == 1 and pm[0]["props"]["start_date"] == pm[0]["props"]["end_date"]
+    print("[OK] 半天请假 period=pm，起止同日")
+
+    # 7) 回填日期来源改为 owed_workdays（不再有 expected_logs）
+    from src.knowledge import coverage
+    st.db.execute("INSERT INTO contacts(userid,name,dept,enabled,created_at) VALUES(?,?,?,?,?)",
+                  ("u1", "U1", None, 1, 0.0))
+    owed = coverage.owed_workdays(st, onto, "u1", "2026-06-21", n=3)
+    prompt = ingest._build_prompt(onto, "u1", "2026-06-21", "x", owed)
+    assert "暂未接入" not in prompt
+    print("[OK] 回填日期改由 owed_workdays 派生喂入 prompt")
     st.close()
 
 

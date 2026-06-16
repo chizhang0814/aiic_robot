@@ -12,7 +12,6 @@ import json
 import logging
 import re
 import time
-from datetime import date, timedelta
 
 from ..analyze import llm_complete
 from ..config import Config
@@ -25,7 +24,6 @@ log = logging.getLogger("ingest")
 
 SKILL = "work-tracking"
 LOW_CONF = 0.5
-LEAVE_MARK_CAP_DAYS = 30
 _AGENT = dict(actor="ingest-agent", actor_kind="agent")
 
 
@@ -136,23 +134,8 @@ def _resolve_task(onto: OntologyService, project_id: int, title: str,
     return tid
 
 
-def _leave_days(start: str, end: str) -> list[str]:
-    try:
-        d0, d1 = date.fromisoformat(start), date.fromisoformat(end)
-    except ValueError:
-        return []
-    if d1 < d0:
-        d0, d1 = d1, d0
-    days = []
-    cur = d0
-    while cur <= d1 and len(days) < LEAVE_MARK_CAP_DAYS:
-        days.append(cur.isoformat())
-        cur += timedelta(days=1)
-    return days
-
-
 async def ingest_message(config: Config, storage: Storage, onto: OntologyService,
-                         body: dict, received_at: float) -> None:
+                         body: dict, received_at: float) -> dict | None:
     """供 on_reply 调用（建议 asyncio.create_task）。只处理有文本/语音转写的私信。"""
     import asyncio
 
@@ -162,7 +145,8 @@ async def ingest_message(config: Config, storage: Storage, onto: OntologyService
     person_uid = (body.get("from") or {}).get("userid") or "unknown"
     msgid = body.get("msgid")
     today = _date(received_at)
-    pending = storage.pending_dates(person_uid)
+    from .coverage import owed_workdays
+    pending = owed_workdays(storage, onto, person_uid, today)
     try:
         data = await asyncio.to_thread(extract, config, onto, person_uid, today, text, pending)
     except Exception as e:  # noqa: BLE001
@@ -172,25 +156,29 @@ async def ingest_message(config: Config, storage: Storage, onto: OntologyService
     person = _ensure_person(onto, person_uid)
 
     # 请假 → Leave 对象 + leave_of + 标记 expected_logs（提醒据此跳过）
+    leave_fact = None
     if data.get("is_leave") and data.get("leave", {}).get("start_date"):
         lv = data["leave"]
         end = lv.get("end_date") or lv["start_date"]
+        period = lv.get("period") or "full"
         lid = onto.apply_action("create_object",
                                 {"type": "Leave", "title": f"{person_uid} 请假 {lv['start_date']}~{end}",
                                  "props": {"start_date": lv["start_date"], "end_date": end,
-                                           "source_msgid": msgid}}, **_AGENT)["target_ids"][0]
+                                           "period": period, "source_msgid": msgid}}, **_AGENT)["target_ids"][0]
         onto.apply_action("add_link", {"type": "leave_of", "from_id": lid, "to_id": person}, **_AGENT)
-        for d in _leave_days(lv["start_date"], end):
-            storage.mark_leave_day(person_uid, d)
-        log.info("请假入库 person=%s %s~%s", person_uid, lv["start_date"], end)
+        _period_label = {"am": "上午", "pm": "下午", "full": "全天"}.get(period, "全天")
+        leave_fact = f"请假 {lv['start_date']}~{end}（{_period_label}）"
+        log.info("请假入库 person=%s %s~%s period=%s", person_uid, lv["start_date"], end, period)
 
     # 工作条目 → Activity 对象 + 关系（+按 task_title 聚合进 Task）
     n = 0
     reported_dates: set[str] = set()
+    entry_facts: list[str] = []
     for ent in data.get("entries", []):
         proj = _resolve_project(onto, ent.get("project_ref"), received_at)
         conf = ent.get("confidence")
         dates = ent.get("work_dates") or [today]
+        entry_facts.append(f"{ent.get('task_title') or ent.get('task_text') or '工作'}（{'、'.join(dates)}）")
         task = _resolve_task(onto, proj, ent.get("task_title"), dates, ent.get("status")) \
             if proj else None
         for d in dates:
@@ -221,8 +209,17 @@ async def ingest_message(config: Config, storage: Storage, onto: OntologyService
                                     reason=f"低置信工作条目（{conf}）请核对：{ent.get('task_text')}", **_AGENT)
             reported_dates.add(d)
             n += 1
-    # 这些日期的日报已到（含回填补报）→ 提醒不再追
-    for d in reported_dates:
-        storage.mark_reported(person_uid, d, msgid)
-    log.info("抽取入库(ontology) person=%s msgid=%s activities=%d reported=%s",
+    log.info("抽取入库(ontology) person=%s msgid=%s activities=%d dates=%s",
              person_uid, msgid, n, sorted(reported_dates))
+
+    intent = list(data.get("intent") or [])
+    if not intent:  # 兼容未给 intent 的旧输出
+        if leave_fact:
+            intent.append("leave")
+        if entry_facts:
+            intent.append("report")
+        if not intent:
+            intent = ["chitchat"]
+    facts = "；".join(entry_facts + ([leave_fact] if leave_fact else []))
+    return {"person_userid": person_uid, "intent": intent,
+            "question_text": data.get("question_text"), "facts": facts}
