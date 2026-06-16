@@ -1,0 +1,228 @@
+"""抽取 Agent：收到日报 → 大模型抽取 → 写进 Ontology（对象/关系），
+新项目/低置信进提案队列（action_log status=proposed）。
+
+P6 增强：
+- 真实接入"待补报日期"（expected_logs）：晚回复/几天后回复时，skill 据此把内容回填到欠报的那几天；
+- 抽取落库后把对应日期标记 reported、请假日期标记 leave——提醒任务据此跳过；
+- Task 聚合：活动按 task_title 归入项目内的任务对象，维护任务跨度(started_on/last_on)。
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from datetime import date, timedelta
+
+from ..analyze import llm_complete
+from ..config import Config
+from ..ontology.service import OntologyService
+from ..storage import Storage
+from ..wecom_client import extract_text
+from .skill import load_skill_file
+
+log = logging.getLogger("ingest")
+
+SKILL = "work-tracking"
+LOW_CONF = 0.5
+LEAVE_MARK_CAP_DAYS = 30
+_AGENT = dict(actor="ingest-agent", actor_kind="agent")
+
+
+def _date(ts: float) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(ts))
+
+
+def _extract_json_object(text: str) -> dict:
+    text = text.strip()
+    fence = re.search(r"```(?:json)?\s*(.+?)```", text, re.DOTALL)
+    if fence:
+        text = fence.group(1).strip()
+    s, e = text.find("{"), text.rfind("}")
+    if s != -1 and e != -1:
+        text = text[s:e + 1]
+    return json.loads(text)
+
+
+def _project_tasks(onto: OntologyService, project_id: int, limit: int = 10) -> list[dict]:
+    """项目下已有的任务对象（traverse task_part_of 的入边）。"""
+    rows = onto.traverse(project_id, "task_part_of", "in", 1)
+    return [r["object"] for r in rows][:limit]
+
+
+def _build_prompt(onto: OntologyService, person: str, today: str, message: str,
+                  pending: list[str]) -> str:
+    lines = []
+    for p in onto.query_objects(type="Project"):
+        aliases = ", ".join(p["props"].get("aliases") or [])
+        tasks = "、".join(t.get("title") or "" for t in _project_tasks(onto, p["id"]))
+        lines.append(f"- {p.get('title')}（别名: {aliases}）"
+                     + (f"｜进行中任务: {tasks}" if tasks else ""))
+    known_lines = "\n".join(lines) or "（暂无已知项目）"
+    pending_str = "、".join(pending) if pending else "（无）"
+    tmpl = load_skill_file(SKILL, "extract.md")
+    return (tmpl.replace("{today}", today).replace("{person}", person)
+            .replace("{pending_dates}", pending_str)
+            .replace("{known_projects}", known_lines).replace("{message}", message))
+
+
+def extract(config: Config, onto: OntologyService, person: str, today: str,
+            message: str, pending: list[str] | None = None) -> dict:
+    prompt = _build_prompt(onto, person, today, message, pending or [])
+    system = "你是严谨的工作日报信息抽取器，只输出 JSON。"
+    raw = llm_complete(config, system, prompt, provider=config.extract_provider,
+                       model=config.extract_model, json_mode=True)
+    data = _extract_json_object(raw)
+    if "entries" not in data or not isinstance(data["entries"], list):
+        raise ValueError(f"抽取结果缺少 entries: {raw[:200]}")
+    return data
+
+
+# ---------- Ontology 写入辅助 ----------
+def _ensure_person(onto: OntologyService, uid: str) -> int:
+    hit = onto.find_object("Person", uid)
+    if hit:
+        return hit["id"]
+    return onto.apply_action("create_object",
+                             {"type": "Person", "title": uid,
+                              "props": {"userid": uid, "aliases": [uid]}}, **_AGENT)["target_ids"][0]
+
+
+def _resolve_project(onto: OntologyService, ref, seen_at: float):
+    """命中已知项目→复用(并补别名)；新项目→建未确认对象 + propose 确认。事务性 ref=None→None。"""
+    if not ref:
+        return None
+    hit = onto.find_object("Project", ref)
+    if hit:
+        aliases = hit["props"].get("aliases") or []
+        if ref not in aliases:
+            onto.apply_action("update_object",
+                              {"id": hit["id"], "props": {"aliases": aliases + [ref]}}, **_AGENT)
+        return hit["id"]
+    pid = onto.apply_action("create_object",
+                            {"type": "Project", "title": ref,
+                             "props": {"aliases": [ref], "confirmed": False}}, **_AGENT)["target_ids"][0]
+    onto.propose_action("update_object", {"id": pid, "props": {"confirmed": True}},
+                        reason=f"新项目候选「{ref}」：确认，或在知识库里合并到已有项目", **_AGENT)
+    return pid
+
+
+def _resolve_task(onto: OntologyService, project_id: int, title: str,
+                  dates: list[str], status: str | None):
+    """按项目内任务名归并：同名(忽略大小写)复用并扩展跨度，否则新建任务。返回 task_id。"""
+    title = (title or "").strip()
+    if not title or not project_id or not dates:
+        return None
+    key = title.lower()
+    hit = next((t for t in _project_tasks(onto, project_id, limit=50)
+                if (t.get("title") or "").strip().lower() == key), None)
+    lo, hi = min(dates), max(dates)
+    if hit:
+        props = hit["props"]
+        new_props = {
+            "started_on": min(props.get("started_on") or lo, lo),
+            "last_on": max(props.get("last_on") or hi, hi),
+        }
+        if status:
+            new_props["status"] = status
+        onto.apply_action("update_object", {"id": hit["id"], "props": new_props}, **_AGENT)
+        return hit["id"]
+    tid = onto.apply_action("create_object", {
+        "type": "Task", "title": title,
+        "props": {"started_on": lo, "last_on": hi, "status": status or "doing"}},
+        **_AGENT)["target_ids"][0]
+    onto.apply_action("add_link", {"type": "task_part_of", "from_id": tid,
+                                   "to_id": project_id}, **_AGENT)
+    return tid
+
+
+def _leave_days(start: str, end: str) -> list[str]:
+    try:
+        d0, d1 = date.fromisoformat(start), date.fromisoformat(end)
+    except ValueError:
+        return []
+    if d1 < d0:
+        d0, d1 = d1, d0
+    days = []
+    cur = d0
+    while cur <= d1 and len(days) < LEAVE_MARK_CAP_DAYS:
+        days.append(cur.isoformat())
+        cur += timedelta(days=1)
+    return days
+
+
+async def ingest_message(config: Config, storage: Storage, onto: OntologyService,
+                         body: dict, received_at: float) -> None:
+    """供 on_reply 调用（建议 asyncio.create_task）。只处理有文本/语音转写的私信。"""
+    import asyncio
+
+    text = extract_text(body)
+    if not text or not text.strip():
+        return
+    person_uid = (body.get("from") or {}).get("userid") or "unknown"
+    msgid = body.get("msgid")
+    today = _date(received_at)
+    pending = storage.pending_dates(person_uid)
+    try:
+        data = await asyncio.to_thread(extract, config, onto, person_uid, today, text, pending)
+    except Exception as e:  # noqa: BLE001
+        log.warning("抽取失败 person=%s msgid=%s: %s", person_uid, msgid, e)
+        return
+
+    person = _ensure_person(onto, person_uid)
+
+    # 请假 → Leave 对象 + leave_of + 标记 expected_logs（提醒据此跳过）
+    if data.get("is_leave") and data.get("leave", {}).get("start_date"):
+        lv = data["leave"]
+        end = lv.get("end_date") or lv["start_date"]
+        lid = onto.apply_action("create_object",
+                                {"type": "Leave", "title": f"{person_uid} 请假 {lv['start_date']}~{end}",
+                                 "props": {"start_date": lv["start_date"], "end_date": end,
+                                           "source_msgid": msgid}}, **_AGENT)["target_ids"][0]
+        onto.apply_action("add_link", {"type": "leave_of", "from_id": lid, "to_id": person}, **_AGENT)
+        for d in _leave_days(lv["start_date"], end):
+            storage.mark_leave_day(person_uid, d)
+        log.info("请假入库 person=%s %s~%s", person_uid, lv["start_date"], end)
+
+    # 工作条目 → Activity 对象 + 关系（+按 task_title 聚合进 Task）
+    n = 0
+    reported_dates: set[str] = set()
+    for ent in data.get("entries", []):
+        proj = _resolve_project(onto, ent.get("project_ref"), received_at)
+        conf = ent.get("confidence")
+        dates = ent.get("work_dates") or [today]
+        task = _resolve_task(onto, proj, ent.get("task_title"), dates, ent.get("status")) \
+            if proj else None
+        for d in dates:
+            act = onto.apply_action("create_object", {
+                "type": "Activity", "title": (ent.get("task_text") or "活动")[:40],
+                "confidence": conf,
+                "props": {"work_date": d, "category": ent.get("category"),
+                          "status": ent.get("status"), "text": ent.get("task_text"),
+                          "blocker_text": ent.get("blocker_text"),
+                          "attribution": ent.get("date_basis", "inferred"),
+                          "source_msgid": msgid}}, **_AGENT)["target_ids"][0]
+            onto.apply_action("add_link", {"type": "activity_by", "from_id": act,
+                                           "to_id": person}, **_AGENT)
+            if proj:
+                onto.apply_action("add_link", {"type": "activity_about", "from_id": act,
+                                               "to_id": proj}, **_AGENT)
+            if task:
+                onto.apply_action("add_link", {"type": "activity_of_task", "from_id": act,
+                                               "to_id": task}, **_AGENT)
+            if ent.get("status") == "blocked" and ent.get("blocker_text"):
+                blk = onto.apply_action("create_object", {
+                    "type": "Blocker", "title": ent["blocker_text"][:40],
+                    "props": {"text": ent["blocker_text"], "status": "open"}}, **_AGENT)["target_ids"][0]
+                onto.apply_action("add_link", {"type": "activity_raises", "from_id": act,
+                                               "to_id": blk}, **_AGENT)
+            if conf is not None and conf < LOW_CONF:
+                onto.propose_action("update_object", {"id": act, "props": {"reviewed": True}},
+                                    reason=f"低置信工作条目（{conf}）请核对：{ent.get('task_text')}", **_AGENT)
+            reported_dates.add(d)
+            n += 1
+    # 这些日期的日报已到（含回填补报）→ 提醒不再追
+    for d in reported_dates:
+        storage.mark_reported(person_uid, d, msgid)
+    log.info("抽取入库(ontology) person=%s msgid=%s activities=%d reported=%s",
+             person_uid, msgid, n, sorted(reported_dates))

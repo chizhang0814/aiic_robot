@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "required": ["is_leave", "entries"],
+  "properties": {
+    "is_leave": { "type": "boolean", "description": "本条消息是否在表达请假/不在" },
+    "leave": {
+      "type": ["object", "null"],
+      "properties": {
+        "start_date": { "type": "string", "description": "YYYY-MM-DD" },
+        "end_date": { "type": "string", "description": "YYYY-MM-DD" }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "description": "从消息中抽出的工作条目；纯请假可为空数组",
+      "items": {
+        "type": "object",
+        "required": ["task_text", "category", "status", "work_dates", "date_basis", "confidence"],
+        "properties": {
+          "project_ref": { "type": ["string", "null"], "description": "项目名/缩写原文；无项目置 null" },
+          "task_text": { "type": "string", "description": "做了什么，一句话" },
+          "task_title": { "type": ["string", "null"], "description": "所属持续任务的简短稳定名；与已列出的进行中任务匹配时必须复用原名；一次性琐事置 null" },
+          "category": { "type": "string", "enum": ["tech", "admin", "other"] },
+          "status": { "type": "string", "enum": ["doing", "done", "blocked"] },
+          "blocker_text": { "type": ["string", "null"], "description": "卡点说明，非卡点置 null" },
+          "work_dates": { "type": "array", "items": { "type": "string" }, "description": "覆盖的日期 YYYY-MM-DD，可多天" },
+          "date_basis": { "type": "string", "enum": ["explicit", "inferred"] },
+          "confidence": { "type": "number" }
+        }
+      }
+    }
+  }
+}

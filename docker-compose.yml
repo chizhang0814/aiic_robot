@@ -1,0 +1,43 @@
+# 完整栈一键部署：docker compose up -d --build
+# - postgres：数据落宿主机 ./pgdata/（bind mount，与容器解耦）
+# - app：机器人长连接 + Web 管理后台(0.0.0.0:8787，局域网可访问)
+# 凭证从同目录 .env 读取（不会打进镜像）；崩溃/重启机自动拉起(unless-stopped)。
+services:
+  postgres:
+    image: postgres:16
+    container_name: aiic_pg
+    environment:
+      POSTGRES_USER: aiic
+      POSTGRES_PASSWORD: aiic_pw
+      POSTGRES_DB: aiic_robot
+      TZ: Asia/Shanghai
+      # PGDATA 指向挂载点子目录，规避 Windows 绑定挂载根目录的权限问题
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiic -d aiic_robot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    container_name: aiic_app
+    env_file: .env
+    environment:
+      # 覆盖 .env 中面向本机开发的值（environment 优先于 env_file）
+      DATABASE_URL: postgresql://aiic:aiic_pw@postgres:5432/aiic_robot
+      WEB_HOST: 0.0.0.0
+      TZ: Asia/Shanghai
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped

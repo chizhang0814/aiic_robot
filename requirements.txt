@@ -1,0 +1,12 @@
+websockets>=12.0
+APScheduler>=3.10
+python-dotenv>=1.0
+# Web 管理后台
+fastapi>=0.110
+uvicorn[standard]>=0.29
+# 存储：SQLite(标准库) + 可选 Postgres
+psycopg[binary]>=3.1
+# 媒体消息(语音/图片/文件/视频)下载后 AES 解密落盘
+cryptography>=42.0
+# 语义分析：provider=claude 需要 anthropic；provider=local 走标准库 urllib 零依赖
+anthropic>=0.40

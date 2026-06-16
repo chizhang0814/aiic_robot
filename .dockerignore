@@ -1,0 +1,14 @@
+# 构建上下文瘦身 + 防止密钥/数据进镜像
+.git
+.env
+pgdata/
+data/
+frontend/node_modules/
+node_modules/
+__pycache__/
+**/__pycache__/
+*.pyc
+tests/
+docs/
+deploy/
+*.md

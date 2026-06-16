@@ -1,0 +1,29 @@
+# systemd 服务单元：开机自启 + 崩溃自动重启（把宕机窗口压到秒级）
+#
+# 安装：
+#   sudo cp deploy/aiic-robot.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now aiic-robot
+# 查看日志：
+#   journalctl -u aiic-robot -f
+#
+# 按你的实际路径/用户改 WorkingDirectory、ExecStart、User。
+# .env 会被代码里的 python-dotenv 从 WorkingDirectory 自动加载，无需 EnvironmentFile。
+
+[Unit]
+Description=WeCom Department Robot (aiic_robot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aiic
+WorkingDirectory=/opt/aiic_robot
+ExecStart=/opt/aiic_robot/.venv/bin/python -m src.main
+Restart=always
+RestartSec=3
+# 网络/服务端波动会让进程偶尔退出，always 保证立即拉起
+StartLimitIntervalSec=0
+
+[Install]
+WantedBy=multi-user.target
