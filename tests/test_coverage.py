@@ -43,6 +43,12 @@ def _fresh():
     return st, onto
 
 
+def _contact(st, uid, name, created_at):
+    st.db.execute(
+        "INSERT INTO contacts(userid,name,dept,enabled,created_at) VALUES(?,?,?,?,?)",
+        (uid, name, None, 1, created_at))
+
+
 def test_covered_by_activity_and_leave() -> None:
     st, onto = _fresh()
     pa, pb, pc = _person(onto, "a"), _person(onto, "b"), _person(onto, "c")
@@ -58,6 +64,51 @@ def test_covered_by_activity_and_leave() -> None:
     print("[OK] covered_userids：当天 Activity 或 Leave(含半天/跨天)均算覆盖")
 
 
+def test_owed_workdays_skips_weekends_and_covered() -> None:
+    st, onto = _fresh()
+    pa = _person(onto, "a")
+    _contact(st, "a", "Alice", 0.0)  # 很早入职，无下限限制
+    # today=2026-06-16(周二)。最近工作日往前：6-15(一)、6-12(五)、6-11(四)...
+    _activity(onto, pa, "2026-06-12")  # 6-12 已覆盖 → 不算欠
+    owed = coverage.owed_workdays(st, onto, "a", "2026-06-16", n=3)
+    # 期望最近 3 个欠报工作日：6-15、6-11、6-10（6-12 被覆盖跳过；周末 6-13/14 跳过）
+    assert owed == ["2026-06-10", "2026-06-11", "2026-06-15"], owed
+    st.close()
+    print("[OK] owed_workdays：跳过周末与已覆盖日，升序返回")
+
+
+def test_owed_workdays_floor_at_contact_created() -> None:
+    st, onto = _fresh()
+    _person(onto, "a")
+    # 入职日 = 2026-06-15 当地时间附近；用一个落在 6-15 的时间戳
+    import time as _t
+    created = _t.mktime(_t.strptime("2026-06-15", "%Y-%m-%d"))
+    _contact(st, "a", "Alice", created)
+    owed = coverage.owed_workdays(st, onto, "a", "2026-06-16", n=5)
+    assert owed == ["2026-06-15"], owed  # 入职前的日期不算欠报
+    st.close()
+    print("[OK] owed_workdays：下限卡在联系人入职日")
+
+
+def test_missing_report_lists_silent_people() -> None:
+    st, onto = _fresh()
+    pa, pb = _person(onto, "a"), _person(onto, "b")
+    _contact(st, "a", "Alice", 0.0)
+    _contact(st, "b", "Bob", 0.0)
+    _contact(st, "c", "Carol", 0.0)  # c 无 Person、无活动 → 漏报
+    _activity(onto, pa, "2026-06-16")             # a 报了
+    _leave(onto, pb, "2026-06-16", "2026-06-16")  # b 请假
+    text, count = coverage.missing_report(st, onto, "2026-06-16")
+    assert count == 1, (text, count)
+    assert "Carol" in text and "c" in text
+    assert "Alice" not in text and "Bob" not in text
+    st.close()
+    print("[OK] missing_report：仅列出当天既没工作也没请假的人（姓名+userid）")
+
+
 if __name__ == "__main__":
     test_covered_by_activity_and_leave()
+    test_owed_workdays_skips_weekends_and_covered()
+    test_owed_workdays_floor_at_contact_created()
+    test_missing_report_lists_silent_people()
     print("\ncoverage 测试通过 [PASS]")
