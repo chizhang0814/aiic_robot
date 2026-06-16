@@ -12,3 +12,6 @@ src/webapp/static/
 pgdata/
 backups/
 media/
+.obsidian/
+.idea/
+.vscode/
