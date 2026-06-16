@@ -86,18 +86,6 @@ def run() -> None:
     st.finish_analysis(aid, "done", result="OK", msg_count=1)
     assert st.get_analysis(aid)["status"] == "done"
 
-    # expected_logs：pending→reminded→reported；leave 不降级 reported
-    st.ensure_pending("u1", "2026-06-09")
-    st.ensure_pending("u1", "2026-06-10")
-    st.set_reminded("u1", "2026-06-10")
-    assert st.pending_dates("u1") == ["2026-06-09", "2026-06-10"]
-    st.mark_reported("u1", "2026-06-09", "m9")
-    assert st.pending_dates("u1") == ["2026-06-10"]
-    st.mark_leave_day("u1", "2026-06-09")   # 已 reported 不被请假降级
-    assert st.get_expected("u1", "2026-06-09")["status"] == "reported"
-    st.mark_leave_day("u1", "2026-06-11")
-    assert st.get_expected("u1", "2026-06-11")["status"] == "leave"
-
     # Ontology on PG：JSONB 写读回 dict + 下推查询 + 实体解析 + 提案 + 合并 + 删除
     from src.ontology.service import OntologyService
     onto = OntologyService(st.db)

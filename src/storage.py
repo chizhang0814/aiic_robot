@@ -58,13 +58,6 @@ CREATE TABLE IF NOT EXISTS jobs (
     enabled INTEGER NOT NULL DEFAULT 1, created_at REAL NOT NULL, last_run_at REAL,
     kind TEXT NOT NULL DEFAULT 'send', analysis_prompt TEXT, analysis_scope TEXT);
 
--- 每人每天"该不该报/报没报"：驱动提醒、漏报识别、晚回复回填
-CREATE TABLE IF NOT EXISTS expected_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, person_userid TEXT NOT NULL, log_date TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending', reminded_at REAL, filled_by_msgid TEXT,
-    created_at REAL NOT NULL, updated_at REAL, UNIQUE(person_userid, log_date));
-CREATE INDEX IF NOT EXISTS idx_expected_status ON expected_logs(person_userid, status);
-
 CREATE TABLE IF NOT EXISTS analysis_templates (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, scope_type TEXT NOT NULL,
     prompt TEXT NOT NULL, created_at REAL NOT NULL);
@@ -381,50 +374,6 @@ class Storage:
                   "alter", "create", "replace"):
             if re.search(r"\b" + w + r"\b", s.lower()):
                 raise ValueError(f"不允许的关键字: {w}")
-
-    # ---- 应报追踪（expected_logs）：提醒/漏报/回填的依据 ----
-    def ensure_pending(self, person: str, log_date: str) -> None:
-        """登记某人某天"应报"（已有记录则不动，绝不覆盖 reported/leave）。"""
-        self.db.execute(
-            "INSERT INTO expected_logs(person_userid,log_date,created_at) VALUES(?,?,?) "
-            "ON CONFLICT(person_userid,log_date) DO NOTHING",
-            (person, log_date, time.time()))
-
-    def get_expected(self, person: str, log_date: str) -> Optional[dict]:
-        return self.db.one(
-            "SELECT * FROM expected_logs WHERE person_userid=? AND log_date=?",
-            (person, log_date))
-
-    def set_reminded(self, person: str, log_date: str) -> None:
-        self.db.execute(
-            "UPDATE expected_logs SET reminded_at=?, updated_at=? "
-            "WHERE person_userid=? AND log_date=?",
-            (time.time(), time.time(), person, log_date))
-
-    def mark_reported(self, person: str, log_date: str, msgid: Optional[str] = None) -> None:
-        """某天的日报到了（含晚回复回填）——reported 永远是终态。"""
-        self.db.execute(
-            "INSERT INTO expected_logs(person_userid,log_date,status,filled_by_msgid,created_at,"
-            "updated_at) VALUES(?,?,'reported',?,?,?) "
-            "ON CONFLICT(person_userid,log_date) DO UPDATE SET status='reported', "
-            "filled_by_msgid=excluded.filled_by_msgid, updated_at=excluded.updated_at",
-            (person, log_date, msgid, time.time(), time.time()))
-
-    def mark_leave_day(self, person: str, log_date: str) -> None:
-        """标记某天请假（不降级已 reported 的记录）。"""
-        self.db.execute(
-            "INSERT INTO expected_logs(person_userid,log_date,status,created_at,updated_at) "
-            "VALUES(?,?,'leave',?,?) "
-            "ON CONFLICT(person_userid,log_date) DO UPDATE SET status='leave', "
-            "updated_at=excluded.updated_at WHERE expected_logs.status<>'reported'",
-            (person, log_date, time.time(), time.time()))
-
-    def pending_dates(self, person: str, limit: int = 7) -> list[str]:
-        """某人待补报的日期（升序），喂给抽取 skill 做晚回复回填。"""
-        rows = self.db.query(
-            "SELECT log_date FROM expected_logs WHERE person_userid=? AND status='pending' "
-            "ORDER BY log_date DESC LIMIT ?", (person, limit))
-        return sorted(r["log_date"] for r in rows)
 
     def close(self) -> None:
         self.db.close()
