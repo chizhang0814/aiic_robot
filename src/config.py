@@ -40,6 +40,8 @@ class Config:
     # --- 抽取(知识库)可独立配置 provider/model；缺省跟随 llm_provider/对应默认模型 ---
     extract_provider: str = "claude"
     extract_model: str | None = None
+    # --- 对话式自动回复（收到单聊消息后，按解析结果回复员工）---
+    auto_reply_enabled: bool = True
     # --- Web 管理后台 ---
     web_enabled: bool = False
     web_host: str = "127.0.0.1"
@@ -81,6 +83,8 @@ def load_config() -> Config:
         llm_api_key=os.getenv("LLM_API_KEY", "not-needed"),
         extract_provider=os.getenv("EXTRACT_PROVIDER", _provider).strip().lower(),
         extract_model=os.getenv("EXTRACT_MODEL") or None,
+        auto_reply_enabled=os.getenv("AUTO_REPLY_ENABLED", "true").strip().lower()
+        in ("1", "true", "yes"),
         web_enabled=os.getenv("WEB_ENABLED", "").strip().lower() in ("1", "true", "yes"),
         web_host=os.getenv("WEB_HOST", "127.0.0.1"),
         web_port=int(os.getenv("WEB_PORT", "8787")),

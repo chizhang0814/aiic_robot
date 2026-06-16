@@ -52,7 +52,7 @@ def build_status_handler(storage: Storage):
     return on_status
 
 
-def build_reply_handler(storage: Storage, config: Config, onto: OntologyService):
+def build_reply_handler(storage: Storage, config: Config, onto: OntologyService, client):
     async def on_reply(body: dict) -> None:
         msgid = body.get("msgid", "")
         from_userid = body.get("from", {}).get("userid", "")
@@ -70,9 +70,15 @@ def build_reply_handler(storage: Storage, config: Config, onto: OntologyService)
         sub = body.get(msgtype) if isinstance(body.get(msgtype), dict) else {}
         if sub.get("url"):
             asyncio.create_task(download_media(config, storage, body))
-        # 知识库抽取：单聊文本/语音(已转写)即抽取成 Ontology 对象/关系
+        # 知识库抽取：单聊文本/语音(已转写)即抽取成 Ontology 对象/关系；可选对话式回复
         if is_new and content and body.get("chattype", "single") != "group":
-            asyncio.create_task(ingest_message(config, storage, onto, body, time.time()))
+            asyncio.create_task(_ingest_then_reply(config, storage, onto, client, body))
+
+    async def _ingest_then_reply(config, storage, onto, client, body) -> None:
+        result = await ingest_message(config, storage, onto, body, time.time())
+        if config.auto_reply_enabled and result:
+            from .knowledge.reply import maybe_reply
+            await maybe_reply(config, onto, client, result, body)
 
     return on_reply
 
@@ -138,10 +144,11 @@ async def amain(args: argparse.Namespace) -> None:
     onto.register_packs()              # 确保领域包已注册（抽取要用）
     client = WecomBotClient(
         config.ws_url, config.bot_id, config.bot_secret,
-        config.heartbeat_seconds, on_reply=build_reply_handler(storage, config, onto),
+        config.heartbeat_seconds, on_reply=None,
         on_raw=build_raw_handler(storage),
         on_status=build_status_handler(storage),
     )
+    client.on_reply = build_reply_handler(storage, config, onto, client)
 
     client_task = asyncio.create_task(client.run_forever())
 
