@@ -17,7 +17,7 @@ WORK_TRACKING = {
                    "attribution", "source_msgid"]},
         {"name": "Task", "label": "任务", "props": ["title", "started_on", "last_on", "status"]},
         {"name": "Blocker", "label": "卡点", "props": ["text", "status"]},
-        {"name": "Leave", "label": "请假", "props": ["start_date", "end_date"]},
+        {"name": "Leave", "label": "请假", "props": ["start_date", "end_date", "period"]},
     ],
     "links": [
         {"name": "activity_by", "label": "由谁做", "from": "Activity", "to": "Person"},

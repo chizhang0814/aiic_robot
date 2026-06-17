@@ -40,6 +40,53 @@ def _compact_obj(o: dict) -> dict:
     return {"id": o["id"], "type": o["type"], "title": o.get("title"), "props": o["props"]}
 
 
+def _allowed_ids(onto: OntologyService, viewer_userid: str) -> set:
+    """普通员工可见对象 id 集合：本人 Person + 其 Activity/Leave + 这些活动牵连的 Project/Task/Blocker。"""
+    person = onto.find_object("Person", viewer_userid)
+    if not person:
+        return set()
+    allowed = {person["id"]}
+    # 本人活动（activity_by 指向 person，故从 person 看是入边）
+    acts = onto.traverse(person["id"], "activity_by", "in", 1)
+    for r in acts:
+        aid = r["object"]["id"]
+        allowed.add(aid)
+        for link in ("activity_about", "activity_of_task", "activity_raises"):
+            for r2 in onto.traverse(aid, link, "out", 1):
+                allowed.add(r2["object"]["id"])
+    # 本人请假（leave_of 指向 person，入边）
+    for r in onto.traverse(person["id"], "leave_of", "in", 1):
+        allowed.add(r["object"]["id"])
+    return allowed
+
+
+def _filter_obs(observation, allowed: set):
+    """按白名单过滤一次工具观测。allowed=None → 不过滤（管理员）。
+    - list[dict(id=...)]：剔除 id 不在白名单的项
+    - dict(id=...)：不在白名单 → None；在则同时过滤其 out/in 邻居列表
+    - 其它（None/标量/无 id 的 dict）：原样返回
+    """
+    if allowed is None or observation is None:
+        return observation
+    if isinstance(observation, list):
+        return [x for x in observation if not (isinstance(x, dict) and "id" in x)
+                or x["id"] in allowed]
+    if isinstance(observation, dict) and "ambiguous" in observation:
+        kept = [c for c in observation["ambiguous"]
+                if isinstance(c, dict) and c.get("id") in allowed]
+        return {"ambiguous": kept} if kept else None
+    if isinstance(observation, dict) and "id" in observation:
+        if observation["id"] not in allowed:
+            return None
+        out = dict(observation)
+        for key in ("out", "in"):
+            if isinstance(out.get(key), list):
+                out[key] = [n for n in out[key]
+                            if not (isinstance(n, dict) and "id" in n) or n["id"] in allowed]
+        return out
+    return observation
+
+
 def _exec_tool(onto: OntologyService, action: str, args: dict):
     if action == "query_objects":
         objs = onto.query_objects(type=args.get("type"), q=args.get("q"))
@@ -85,8 +132,14 @@ def _overview(onto: OntologyService) -> str:
     return "图谱概览（对象数）：" + ", ".join(f"{k}={v}" for k, v in counts.items())
 
 
-def answer_question(config: Config, onto: OntologyService, question: str) -> dict:
-    """返回 {answer, steps}。steps 为工具调用轨迹（可存/可展示）。"""
+def answer_question(config: Config, onto: OntologyService, question: str,
+                    viewer_userid: str | None = None, restricted: bool = False) -> dict:
+    """返回 {answer, steps}。steps 为工具调用轨迹（可存/可展示）。
+    restricted=True 时只允许看到与 viewer_userid 可达的对象（工具层硬过滤）。"""
+    if restricted:
+        allowed = _allowed_ids(onto, viewer_userid) if viewer_userid else set()
+    else:
+        allowed = None
     transcript = []
     for step in range(MAX_STEPS):
         user = (f"{_overview(onto)}\n\n问题：{question}\n\n"
@@ -101,7 +154,7 @@ def answer_question(config: Config, onto: OntologyService, question: str) -> dic
             return {"answer": obj["final"], "steps": transcript}
         action, args = obj.get("action"), obj.get("args", {})
         try:
-            result = _exec_tool(onto, action, args or {})
+            result = _filter_obs(_exec_tool(onto, action, args or {}), allowed)
         except Exception as e:  # noqa: BLE001
             result = {"error": str(e)}
         transcript.append({"action": action, "args": args, "observation": result})

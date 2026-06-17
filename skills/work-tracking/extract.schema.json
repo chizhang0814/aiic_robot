@@ -1,18 +1,28 @@
 {
   "type": "object",
-  "required": ["is_leave", "entries"],
+  "required": ["is_leave", "entries", "intent"],
   "properties": {
     "is_leave": { "type": "boolean", "description": "本条消息是否在表达请假/不在" },
     "leave": {
       "type": ["object", "null"],
       "properties": {
         "start_date": { "type": "string", "description": "YYYY-MM-DD" },
-        "end_date": { "type": "string", "description": "YYYY-MM-DD" }
+        "end_date": { "type": "string", "description": "YYYY-MM-DD" },
+        "period": { "type": "string", "enum": ["am", "pm", "full"], "description": "半天颗粒度：上午=am、下午=pm、整天或未说明=full" }
       }
+    },
+    "intent": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["report", "leave", "question", "chitchat"] },
+      "description": "本条消息的意图，可多选：汇报工作=report、请假=leave、提问=question、问候/闲聊=chitchat"
+    },
+    "question_text": {
+      "type": ["string", "null"],
+      "description": "若 intent 含 question，这里放归一化后的待回答问题；否则 null"
     },
     "entries": {
       "type": "array",
-      "description": "从消息中抽出的工作条目；纯请假可为空数组",
+      "description": "从消息中抽出的工作条目；纯请假/纯提问/纯闲聊可为空数组",
       "items": {
         "type": "object",
         "required": ["task_text", "category", "status", "work_dates", "date_basis", "confidence"],
