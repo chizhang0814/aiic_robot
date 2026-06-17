@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 
 from ..analyze import llm_complete
 from ..config import Config
@@ -133,16 +134,19 @@ def _overview(onto: OntologyService) -> str:
 
 
 def answer_question(config: Config, onto: OntologyService, question: str,
-                    viewer_userid: str | None = None, restricted: bool = False) -> dict:
+                    viewer_userid: str | None = None, restricted: bool = False,
+                    today: str | None = None) -> dict:
     """返回 {answer, steps}。steps 为工具调用轨迹（可存/可展示）。
-    restricted=True 时只允许看到与 viewer_userid 可达的对象（工具层硬过滤）。"""
+    restricted=True 时只允许看到与 viewer_userid 可达的对象（工具层硬过滤）。
+    today（YYYY-MM-DD，缺省取当天本地日期）注入提示词，供"今天/本周"等相对时间作答。"""
     if restricted:
         allowed = _allowed_ids(onto, viewer_userid) if viewer_userid else set()
     else:
         allowed = None
+    today = today or time.strftime("%Y-%m-%d", time.localtime())
     transcript = []
     for step in range(MAX_STEPS):
-        user = (f"{_overview(onto)}\n\n问题：{question}\n\n"
+        user = (f"今天日期：{today}\n{_overview(onto)}\n\n问题：{question}\n\n"
                 f"已有工具观测：\n{json.dumps(transcript, ensure_ascii=False)[:6000]}\n\n"
                 "请输出下一步 JSON（调用工具或给 final）。")
         try:
@@ -160,7 +164,8 @@ def answer_question(config: Config, onto: OntologyService, question: str,
         transcript.append({"action": action, "args": args, "observation": result})
         log.info("query-agent step%d: %s(%s)", step + 1, action, args)
     # 步数用尽 → 让模型基于已有观测强制收尾
-    user = (f"问题：{question}\n\n工具观测：\n{json.dumps(transcript, ensure_ascii=False)[:6000]}\n\n"
+    user = (f"今天日期：{today}\n问题：{question}\n\n"
+            f"工具观测：\n{json.dumps(transcript, ensure_ascii=False)[:6000]}\n\n"
             "基于以上观测，直接用中文回答问题（不要再调用工具）。")
     try:
         ans = llm_complete(config, "你是知识图谱问答助手，基于给定观测作答。", user)

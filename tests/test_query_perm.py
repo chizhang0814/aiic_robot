@@ -80,8 +80,31 @@ def test_filter_obs_ambiguous_shape() -> None:
     print("[OK] _filter_obs 过滤 find_object 的 ambiguous 形态")
 
 
+def test_answer_question_injects_today() -> None:
+    # 问答 Agent 必须把"今天日期"注入提示词，才能回答"今天/本周"这类时间相关问题
+    from src.config import Config
+    db = os.path.join(tempfile.mkdtemp(), "t3.db")
+    st = Storage(db); onto = OntologyService(st.db); onto.register_packs()
+    cfg = Config(bot_id="b", bot_secret="s", corpid="", admin_userid="", db_path=db,
+                 anthropic_api_key="x")
+    captured = {}
+
+    def fake_llm(config, system, user, **k):
+        captured["user"] = user
+        return '{"final": "好的"}'
+
+    agent.llm_complete = fake_llm
+    res = agent.answer_question(cfg, onto, "我今天干了啥", today="2026-06-17")
+    assert "今天日期" in captured["user"], captured["user"]
+    assert "2026-06-17" in captured["user"], captured["user"]
+    assert res["answer"] == "好的"
+    st.close()
+    print("[OK] answer_question 把今天日期注入提示词")
+
+
 if __name__ == "__main__":
     test_allowed_ids_scope_to_self()
     test_allowed_ids_unknown_person_empty()
     test_filter_obs_ambiguous_shape()
+    test_answer_question_injects_today()
     print("\n权限过滤测试通过 [PASS]")

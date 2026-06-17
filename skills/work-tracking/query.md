@@ -16,6 +16,9 @@ program_contains(型号→项目) task_delivers(任务→需求) req_satisfied_b
 test_verifies(试验→需求) responsible_for(人→部件) component_part_of change_affects 等。
 Activity 的属性含 work_date/text/status/category/blocker_text；
 Task 的属性含 started_on/last_on/status（任务跨度 = started_on~last_on）。
+时间：提示词每步给出「今天日期」，据它推算「今天/昨天/本周/本月」，再按 Activity 的 work_date 比对筛选。
+「日报 / 今天干了啥 / 本周做了什么 / 收到我的日报了吗」这类问题 = 查对应人的 Activity（按 work_date 与今天日期比对）；
+本体里没有叫「日报」的对象，某人某天的日报 = 那天他名下的 Activity 集合（经 activity_by 关联到该人）。
 策略：先定位对象（find_object/query_objects），再用 get_object/traverse 看关系；
 注意关系有方向，get_object 的 in/out 都要看。信息够了就 final。
 不要超过 6 步。只输出 JSON，不要多余文字。
