@@ -100,7 +100,8 @@ export default function Jobs() {
     setErr('')
     if (!f.name) return setErr('名称必填')
     if (f.kind !== 'analysis' && !f.message) return setErr('消息文案必填')
-    if (f.kind === 'analysis' && !f.analysis_prompt) return setErr('分析 Prompt 必填')
+    if (f.kind === 'analysis' && f.scope_type !== 'daily_missing'
+        && !f.analysis_prompt) return setErr('分析 Prompt 必填')
     if (f.kind !== 'analysis' && f.recipients !== 'ALL'
         && f.recipients.length === 0) return setErr('请选择至少一个接收人')
     const body = {
@@ -108,8 +109,9 @@ export default function Jobs() {
       recipients: f.recipients, enabled: f.enabled,
     }
     if (f.kind === 'analysis') {
-      body.analysis_prompt = f.analysis_prompt
       body.analysis_scope = { type: f.scope_type }
+      body.analysis_prompt = f.scope_type === 'daily_missing'
+        ? '每日漏报检查（自动）' : f.analysis_prompt
     }
     if (f.trigger_kind === 'cron') {
       body.cron_expr = f.cron_advanced ? f.cron_expr : buildCron(f)
@@ -207,16 +209,26 @@ export default function Jobs() {
         )}
         {f.kind === 'analysis' ? (
           <>
-            <label>分析 Prompt（问题/要求）</label>
-            <textarea value={f.analysis_prompt}
-              onChange={(e) => setF({ ...f, analysis_prompt: e.target.value })}
-              placeholder="如：汇总本周各项目进展与卡点" />
             <label>分析范围</label>
             <select value={f.scope_type}
               onChange={(e) => setF({ ...f, scope_type: e.target.value })}>
               <option value="ontology">知识图谱问答</option>
               <option value="all">全部历史回复</option>
+              <option value="daily_missing">每日漏报检查（谁没报日报 / 没请假）</option>
             </select>
+            {f.scope_type === 'daily_missing' ? (
+              <div className="muted" style={{ marginTop: 6 }}>
+                自动统计当天「既没发日报、也没请假」的人，结果推给下方接收人（建议只发管理员/主管）。
+                确定性统计，<b>无需填写 Prompt、不调用大模型</b>。
+              </div>
+            ) : (
+              <>
+                <label>分析 Prompt（问题/要求）</label>
+                <textarea value={f.analysis_prompt}
+                  onChange={(e) => setF({ ...f, analysis_prompt: e.target.value })}
+                  placeholder="如：汇总本周各项目进展与卡点" />
+              </>
+            )}
           </>
         ) : (
           <>
