@@ -116,8 +116,21 @@ def test_daily_missing_scope_default_date() -> None:
     print("[OK] daily_missing scope 日期解析")
 
 
+def test_covered_by_trip() -> None:
+    st, onto = _fresh()
+    pa = _person(onto, "a")
+    tid = onto.apply_action("create_object", {"type": "Trip", "title": "t",
+        "props": {"start_date": "2026-06-24", "end_date": "2026-06-27"}}, **AGENT)["target_ids"][0]
+    onto.apply_action("add_link", {"type": "trip_of", "from_id": tid, "to_id": pa}, **AGENT)
+    assert "a" in coverage.covered_userids(onto, "2026-06-25")  # 出差区间内 → 已覆盖
+    assert coverage.covered_userids(onto, "2026-06-28") == set()  # 区间外
+    st.close()
+    print("[OK] 出差当天算已覆盖")
+
+
 if __name__ == "__main__":
     test_covered_by_activity_and_leave()
+    test_covered_by_trip()
     test_owed_workdays_skips_weekends_and_covered()
     test_owed_workdays_floor_at_contact_created()
     test_missing_report_lists_silent_people()

@@ -47,7 +47,8 @@ export default function Calendar() {
           <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>
             <Legend c="#dc2626" t="节假日" />{'　'}
             <Legend c="#d97706" t="调休补班" />{'　'}
-            <Legend c="#9ca3af" t="周末" />
+            <Legend c="#9ca3af" t="周末" />{'　'}
+            🌴请假{'　'}✈️出差
           </span>
         </div>
         {err && <div className="err">{err}</div>}
@@ -84,10 +85,18 @@ export default function Calendar() {
                   <div style={{ fontSize: 11, color: ts.accent, marginTop: 1 }}>{c.holiday}</div>
                 )}
                 {c.leaves.map((lv, i) => (
-                  <div key={i} style={{
+                  <div key={`l${i}`} style={{
                     fontSize: 11.5, color: '#15803d', marginTop: 2, lineHeight: 1.3,
-                  }} title={`${lv.name}（${lv.userid}）${PERIOD[lv.period] || ''}`}>
+                  }} title={`${lv.name}（${lv.userid}）请假${PERIOD[lv.period] || ''}`}>
                     🌴 {lv.name}{lv.period !== 'full' ? `(${PERIOD[lv.period] || ''})` : ''}
+                  </div>
+                ))}
+                {(c.trips || []).map((tp, i) => (
+                  <div key={`t${i}`} style={{
+                    fontSize: 11.5, color: '#1d4ed8', marginTop: 2, lineHeight: 1.3,
+                  }} title={`${tp.name}（${tp.userid}）出差${tp.location ? '·' + tp.location : ''}`
+                    + `${tp.purpose ? '：' + tp.purpose : ''}`}>
+                    ✈️ {tp.name}{tp.location ? `·${tp.location}` : ''}
                   </div>
                 ))}
               </div>

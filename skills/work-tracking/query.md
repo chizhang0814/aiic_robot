@@ -8,10 +8,10 @@
 - get_object(id)           取对象的属性 + 进出关系（邻居）
 - traverse(id, link_type?, direction?, depth?)  从某对象沿关系遍历（direction=out/in）
 对象类型分两个域：
-- 日常工作域：Person(人) Project(项目) Activity(工作活动) Task(任务) Blocker(卡点) Leave(请假)
+- 日常工作域：Person(人) Project(项目) Activity(工作活动) Task(任务) Blocker(卡点) Leave(请假) Trip(出差)
 - 型号研制域：Program(型号) Requirement(需求) Component(部件) Test(试验) ChangeRequest(变更) Milestone Risk
 关系类型：activity_by(活动→人) activity_about(活动→项目) activity_raises(活动→卡点)
-activity_of_task(活动→任务) task_part_of(任务→项目) works_on(人→项目) leave_of(请假→人)
+activity_of_task(活动→任务) task_part_of(任务→项目) works_on(人→项目) leave_of(请假→人) trip_of(出差→人)
 program_contains(型号→项目) task_delivers(任务→需求) req_satisfied_by(需求→部件)
 test_verifies(试验→需求) responsible_for(人→部件) component_part_of change_affects 等。
 Activity 的属性含 work_date/text/status/category/blocker_text；

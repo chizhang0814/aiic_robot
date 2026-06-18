@@ -200,9 +200,34 @@ def test_ingest_skips_semantic_duplicate() -> None:
     print("[OK] 语义重复活动被跳过，不建重复对象")
 
 
+def test_ingest_trip() -> None:
+    db = os.path.join(tempfile.mkdtemp(), "kt.db")
+    st = Storage(db)
+    onto = OntologyService(st.db)
+    onto.register_packs()
+    cfg = Config(bot_id="b", bot_secret="s", corpid="", admin_userid="", db_path=db,
+                 anthropic_api_key="x")
+    _patch({"is_leave": False, "leave": None,
+            "trip": {"start_date": "2026-06-24", "end_date": "2026-06-27",
+                     "location": "嘉兴", "purpose": "参加新任职干部培训班"},
+            "intent": ["trip"], "question_text": None, "entries": []})
+    res = asyncio.run(ingest.ingest_message(cfg, st, onto, body("出差", msgid="tp1"), TS))
+    tr = onto.query_objects(type="Trip")
+    assert len(tr) == 1, tr
+    p = tr[0]["props"]
+    assert p["start_date"] == "2026-06-24" and p["end_date"] == "2026-06-27"
+    assert p["location"] == "嘉兴" and "培训" in (p["purpose"] or "")
+    nb = onto.neighbors(tr[0]["id"])
+    assert any(n["link"] == "trip_of" and n["object"]["title"] == "u1" for n in nb["out"])
+    assert "trip" in res["intent"] and "出差" in res["facts"]
+    st.close()
+    print("[OK] 出差 → Trip 对象(地点/事由) + trip_of + intent/facts")
+
+
 if __name__ == "__main__":
     run()
     test_extract_retry()
     test_dedup_helper()
     test_ingest_skips_semantic_duplicate()
+    test_ingest_trip()
     print("\n抽取→Ontology 测试通过 [PASS]")

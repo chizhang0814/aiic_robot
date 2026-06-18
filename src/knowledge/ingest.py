@@ -161,9 +161,8 @@ def _is_dup_activity(config: Config, existing: list[str], new_text: str) -> bool
     if not existing or not new_text or not new_text.strip():
         return False
     listing = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(existing))
-    system = "你判断两段工作描述是否指同一件事（语义相同/重复汇报，措辞不同也算）。只输出 JSON。"
-    user = (f"该员工当天已记录的工作：\n{listing}\n\n新的一条：{new_text}\n\n"
-            "新的这条是否与上面某条是同一件事？输出 {\"duplicate\": true} 或 {\"duplicate\": false}。")
+    system = load_skill_file(SKILL, "dedup.md")
+    user = f"该员工当天已记录的工作：\n{listing}\n\n新的一条：{new_text}\n\n请判断并按 schema 输出。"
     try:
         raw = llm_complete(config, system, user, provider=config.extract_provider,
                            model=config.extract_model, json_mode=True)
@@ -208,6 +207,24 @@ async def ingest_message(config: Config, storage: Storage, onto: OntologyService
         _period_label = {"am": "上午", "pm": "下午", "full": "全天"}.get(period, "全天")
         leave_fact = f"请假 {lv['start_date']}~{end}（{_period_label}）"
         log.info("请假入库 person=%s %s~%s period=%s", person_uid, lv["start_date"], end, period)
+
+    # 出差 → Trip 对象（跨天区间+地点+事由）+ trip_of（与请假对称：当天算已覆盖）
+    trip_fact = None
+    if data.get("trip") and data["trip"].get("start_date"):
+        tp = data["trip"]
+        tend = tp.get("end_date") or tp["start_date"]
+        loc = tp.get("location")
+        purpose = tp.get("purpose")
+        title = f"{person_uid} 出差{('·' + loc) if loc else ''} {tp['start_date']}~{tend}"
+        tid = onto.apply_action("create_object",
+                                {"type": "Trip", "title": title,
+                                 "props": {"start_date": tp["start_date"], "end_date": tend,
+                                           "location": loc, "purpose": purpose,
+                                           "source_msgid": msgid}}, **_AGENT)["target_ids"][0]
+        onto.apply_action("add_link", {"type": "trip_of", "from_id": tid, "to_id": person}, **_AGENT)
+        trip_fact = (f"出差{('到' + loc) if loc else ''} {tp['start_date']}~{tend}"
+                     f"{('，' + purpose) if purpose else ''}")
+        log.info("出差入库 person=%s %s~%s loc=%s", person_uid, tp["start_date"], tend, loc)
 
     # 工作条目 → Activity 对象 + 关系（+按 task_title 聚合进 Task）
     n = 0
@@ -262,10 +279,12 @@ async def ingest_message(config: Config, storage: Storage, onto: OntologyService
     if not intent:  # 兼容未给 intent 的旧输出
         if leave_fact:
             intent.append("leave")
+        if trip_fact:
+            intent.append("trip")
         if entry_facts:
             intent.append("report")
         if not intent:
             intent = ["chitchat"]
-    facts = "；".join(entry_facts + ([leave_fact] if leave_fact else []))
+    facts = "；".join(entry_facts + [f for f in (leave_fact, trip_fact) if f])
     return {"person_userid": person_uid, "intent": intent,
             "question_text": data.get("question_text"), "facts": facts}
