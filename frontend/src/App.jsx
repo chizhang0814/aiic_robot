@@ -9,6 +9,7 @@ import Contacts from './pages/Contacts.jsx'
 import Jobs from './pages/Jobs.jsx'
 import SendNow from './pages/SendNow.jsx'
 import Campaigns from './pages/Campaigns.jsx'
+import Messages from './pages/Messages.jsx'
 import Analysis from './pages/Analysis.jsx'
 import Ontology from './pages/Ontology.jsx'
 import Proposals from './pages/Proposals.jsx'
@@ -26,6 +27,7 @@ function Shell() {
         <NavLink to="/jobs">定时任务</NavLink>
         <NavLink to="/contacts">联系人</NavLink>
         <NavLink to="/campaigns">活动 / 回复</NavLink>
+        <NavLink to="/messages">消息</NavLink>
         <NavLink to="/ontology">本体</NavLink>
         <NavLink to="/proposals">提案</NavLink>
         <NavLink to="/audit">审计</NavLink>
@@ -40,6 +42,7 @@ function Shell() {
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/campaigns" element={<Campaigns />} />
+          <Route path="/messages" element={<Messages />} />
           <Route path="/ontology" element={<Ontology />} />
           <Route path="/proposals" element={<Proposals />} />
           <Route path="/audit" element={<Audit />} />

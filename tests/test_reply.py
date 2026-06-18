@@ -84,8 +84,17 @@ def test_empty_reply_not_sent() -> None:
     print("[OK] 空回复不发送")
 
 
+def test_send_fallback_ack() -> None:
+    client = FakeClient()
+    asyncio.run(reply.send_fallback_ack(client, body("随便", userid="u9")))
+    assert client.sent and client.sent[0][0] == "u9"
+    assert client.sent[0][1] == reply.FALLBACK_ACK
+    print("[OK] 兜底回执发送固定话给原发送者")
+
+
 if __name__ == "__main__":
     test_report_reply_uses_facts()
     test_question_routes_to_graph_with_scope()
     test_empty_reply_not_sent()
+    test_send_fallback_ack()
     print("\n自动回复测试通过 [PASS]")

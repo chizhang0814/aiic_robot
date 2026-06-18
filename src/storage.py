@@ -216,6 +216,18 @@ class Storage:
             "SELECT userid, status, error, sent_at FROM sends WHERE campaign_id=? ORDER BY id",
             (campaign_id,))
 
+    def list_recent_messages(self, limit: int = 100) -> list[dict]:
+        """收件箱：员工发来的消息（含姓名，按时间倒序）。"""
+        return self.db.query(
+            "SELECT r.msgid, r.from_userid, c.name, r.msgtype, r.content, r.chattype, "
+            "r.received_at FROM replies r LEFT JOIN contacts c ON r.from_userid=c.userid "
+            "ORDER BY r.received_at DESC LIMIT ?", (limit,))
+
+    def get_reply_raw(self, msgid: str) -> Optional[str]:
+        """取某条消息的原始 body JSON（用于重新解析）。"""
+        row = self.db.one("SELECT raw FROM replies WHERE msgid=?", (msgid,))
+        return row["raw"] if row else None
+
     def failed_userids(self, campaign_id: int) -> list[str]:
         """该活动中最终未送达的人：有 failed 记录且（重发后）仍无 sent 记录。"""
         rows = self.db.query(

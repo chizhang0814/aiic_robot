@@ -24,6 +24,7 @@ log = logging.getLogger("ingest")
 
 SKILL = "work-tracking"
 LOW_CONF = 0.5
+EXTRACT_RETRIES = 3          # 抽取失败(网络/超时/5xx/坏输出)自动重试次数
 _AGENT = dict(actor="ingest-agent", actor_kind="agent")
 
 
@@ -68,12 +69,21 @@ def extract(config: Config, onto: OntologyService, person: str, today: str,
             message: str, pending: list[str] | None = None) -> dict:
     prompt = _build_prompt(onto, person, today, message, pending or [])
     system = "你是严谨的工作日报信息抽取器，只输出 JSON。"
-    raw = llm_complete(config, system, prompt, provider=config.extract_provider,
-                       model=config.extract_model, json_mode=True)
-    data = _extract_json_object(raw)
-    if "entries" not in data or not isinstance(data["entries"], list):
-        raise ValueError(f"抽取结果缺少 entries: {raw[:200]}")
-    return data
+    last_err: Exception | None = None
+    for attempt in range(EXTRACT_RETRIES):
+        try:
+            raw = llm_complete(config, system, prompt, provider=config.extract_provider,
+                               model=config.extract_model, json_mode=True)
+            data = _extract_json_object(raw)
+            if "entries" not in data or not isinstance(data["entries"], list):
+                raise ValueError(f"抽取结果缺少 entries: {raw[:200]}")
+            return data
+        except Exception as e:  # noqa: BLE001  网络/超时/5xx/坏 JSON 等都重试
+            last_err = e
+            if attempt + 1 < EXTRACT_RETRIES:
+                log.warning("抽取第 %d 次失败，%ss 后重试：%s", attempt + 1, attempt + 1, e)
+                time.sleep(attempt + 1)
+    raise last_err
 
 
 # ---------- Ontology 写入辅助 ----------
