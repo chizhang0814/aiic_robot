@@ -3,11 +3,12 @@ import { api } from '../api'
 
 const WD = ['一', '二', '三', '四', '五', '六', '日']
 const PERIOD = { am: '上午', pm: '下午', full: '全天' }
+// 亮色主题：白底为主，节假日红、补班橙、周末灰
 const TYPE_STYLE = {
-  holiday: { bg: '#3a1414', label: '休', color: '#ff8a8a' },
-  makeup: { bg: '#2e2410', label: '班', color: '#e0b341' },
-  weekend: { bg: '#1a1f29', label: '', color: '#8a93a0' },
-  workday: { bg: '#161b22', label: '', color: '#c9d4ff' },
+  holiday: { bg: '#fef2f2', label: '休', accent: '#dc2626', num: '#dc2626' },
+  makeup: { bg: '#fffbeb', label: '班', accent: '#d97706', num: '#b45309' },
+  weekend: { bg: '#f3f4f6', label: '', accent: '#9ca3af', num: '#6b7280' },
+  workday: { bg: '#ffffff', label: '', accent: '#374151', num: '#1f2937' },
 }
 
 function thisMonth() {
@@ -38,15 +39,15 @@ export default function Calendar() {
     <div>
       <h1>工作日历</h1>
       <div className="panel">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <button className="ghost sm" onClick={() => setMonth(shift(month, -1))}>← 上月</button>
           <b style={{ fontSize: 18 }}>{month}</b>
           <button className="ghost sm" onClick={() => setMonth(shift(month, 1))}>下月 →</button>
           <button className="ghost sm" onClick={() => setMonth(thisMonth())}>回到本月</button>
           <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>
-            <span style={{ color: '#ff8a8a' }}>■</span> 节假日{'  '}
-            <span style={{ color: '#e0b341' }}>■</span> 调休补班{'  '}
-            <span style={{ color: '#8a93a0' }}>■</span> 周末
+            <Legend c="#dc2626" t="节假日" />{'　'}
+            <Legend c="#d97706" t="调休补班" />{'　'}
+            <Legend c="#9ca3af" t="周末" />
           </span>
         </div>
         {err && <div className="err">{err}</div>}
@@ -54,8 +55,8 @@ export default function Calendar() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6 }}>
           {WD.map((w, i) => (
             <div key={w} style={{
-              textAlign: 'center', fontSize: 12, padding: '4px 0',
-              color: i >= 5 ? '#8a93a0' : '#9aa7b4',
+              textAlign: 'center', fontSize: 12.5, fontWeight: 600, padding: '6px 0',
+              color: i >= 5 ? '#dc2626' : '#6b7280',
             }}>周{w}</div>
           ))}
           {cells.map((c, idx) => {
@@ -64,28 +65,28 @@ export default function Calendar() {
             const isToday = c.date === today
             return (
               <div key={c.date} style={{
-                minHeight: 78, borderRadius: 8, padding: '5px 7px',
-                background: ts.bg,
-                border: isToday ? '1px solid #58a6ff' : '1px solid #2d3748',
+                minHeight: 84, borderRadius: 8, padding: '6px 8px', background: ts.bg,
+                border: isToday ? '2px solid #2563eb' : '1px solid #e5e7eb',
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between',
-                  alignItems: 'baseline' }}>
-                  <span style={{ fontWeight: 600, color: ts.color }}>
+                  alignItems: 'center' }}>
+                  <span style={{ fontWeight: 700, fontSize: 15, color: ts.num }}>
                     {Number(c.date.slice(8))}
                   </span>
                   {ts.label && (
                     <span style={{
-                      fontSize: 11, color: ts.color, border: `1px solid ${ts.color}`,
-                      borderRadius: 4, padding: '0 4px',
+                      fontSize: 11, fontWeight: 600, color: '#fff', background: ts.accent,
+                      borderRadius: 4, padding: '0 5px',
                     }}>{ts.label}</span>
                   )}
                 </div>
                 {c.holiday && (
-                  <div style={{ fontSize: 11, color: ts.color }}>{c.holiday}</div>
+                  <div style={{ fontSize: 11, color: ts.accent, marginTop: 1 }}>{c.holiday}</div>
                 )}
                 {c.leaves.map((lv, i) => (
-                  <div key={i} style={{ fontSize: 11.5, color: '#bfead0', marginTop: 2 }}
-                    title={`${lv.name}（${lv.userid}）${PERIOD[lv.period] || ''}`}>
+                  <div key={i} style={{
+                    fontSize: 11.5, color: '#15803d', marginTop: 2, lineHeight: 1.3,
+                  }} title={`${lv.name}（${lv.userid}）${PERIOD[lv.period] || ''}`}>
                     🌴 {lv.name}{lv.period !== 'full' ? `(${PERIOD[lv.period] || ''})` : ''}
                   </div>
                 ))}
@@ -95,5 +96,14 @@ export default function Calendar() {
         </div>
       </div>
     </div>
+  )
+}
+
+function Legend({ c, t }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <span style={{ width: 11, height: 11, borderRadius: 3, background: c,
+        display: 'inline-block' }} />{t}
+    </span>
   )
 }
