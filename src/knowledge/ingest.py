@@ -144,6 +144,35 @@ def _resolve_task(onto: OntologyService, project_id: int, title: str,
     return tid
 
 
+# ---------- 语义去重 ----------
+def _person_day_activities(onto: OntologyService, person_id: int, date: str) -> list[str]:
+    """某人某天已记录的活动文本（用于语义去重判断）。"""
+    out = []
+    for r in onto.traverse(person_id, "activity_by", "in", 1):
+        o = r["object"]
+        if o and o.get("type") == "Activity" and o["props"].get("work_date") == date:
+            out.append(o["props"].get("text") or o.get("title") or "")
+    return [t for t in out if t]
+
+
+def _is_dup_activity(config: Config, existing: list[str], new_text: str) -> bool:
+    """新活动是否与同一人当天某条已记录活动语义相同（重复汇报）。
+    失败时按"不重复"处理，避免误删真实活动。"""
+    if not existing or not new_text or not new_text.strip():
+        return False
+    listing = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(existing))
+    system = "你判断两段工作描述是否指同一件事（语义相同/重复汇报，措辞不同也算）。只输出 JSON。"
+    user = (f"该员工当天已记录的工作：\n{listing}\n\n新的一条：{new_text}\n\n"
+            "新的这条是否与上面某条是同一件事？输出 {\"duplicate\": true} 或 {\"duplicate\": false}。")
+    try:
+        raw = llm_complete(config, system, user, provider=config.extract_provider,
+                           model=config.extract_model, json_mode=True)
+        return bool(_extract_json_object(raw).get("duplicate"))
+    except Exception as e:  # noqa: BLE001
+        log.warning("语义去重判断失败，按不重复处理：%s", e)
+        return False
+
+
 async def ingest_message(config: Config, storage: Storage, onto: OntologyService,
                          body: dict, received_at: float) -> dict | None:
     """供 on_reply 调用（建议 asyncio.create_task）。只处理有文本/语音转写的私信。"""
@@ -192,6 +221,13 @@ async def ingest_message(config: Config, storage: Storage, onto: OntologyService
         task = _resolve_task(onto, proj, ent.get("task_title"), dates, ent.get("status")) \
             if proj else None
         for d in dates:
+            # 语义去重：同一人当天已有语义相同的活动 → 跳过，避免重复汇报建重复对象
+            existing = _person_day_activities(onto, person, d)
+            if existing and _is_dup_activity(config, existing, ent.get("task_text")):
+                log.info("跳过语义重复活动 person=%s date=%s text=%r",
+                         person_uid, d, ent.get("task_text"))
+                reported_dates.add(d)
+                continue
             act = onto.apply_action("create_object", {
                 "type": "Activity", "title": (ent.get("task_text") or "活动")[:40],
                 "confidence": conf,
