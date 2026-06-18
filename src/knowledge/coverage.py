@@ -14,22 +14,29 @@ def _person_uid(onto: OntologyService, person_obj: dict) -> str:
     return person_obj["props"].get("userid") or person_obj.get("title")
 
 
+def _span_userids(onto: OntologyService, day: str, obj_type: str, link: str) -> set[str]:
+    """某天落在 [start_date,end_date] 区间内的 obj_type（如 Leave/Trip）→ 经 link 关联的 userid。"""
+    out: set[str] = set()
+    for o in onto.query_objects(type=obj_type):
+        start = o["props"].get("start_date")
+        end = o["props"].get("end_date") or start
+        if start and start <= day <= end:
+            for n in onto.neighbors(o["id"])["out"]:
+                if n["link"] == link and n["object"]:
+                    out.add(_person_uid(onto, n["object"]))
+    return out
+
+
 def covered_userids(onto: OntologyService, day: str) -> set[str]:
-    """当天被覆盖的 userid 集合：当天有 Activity(work_date==day) 或 Leave 跨到 day。"""
+    """当天被覆盖的 userid：当天有 Activity(work_date==day)、或 Leave/Trip 区间跨到 day。"""
     out: set[str] = set()
     # Activity（按 work_date 精确过滤）→ activity_by → Person
     for act in onto.query_objects(type="Activity", filters={"work_date": day}):
         for n in onto.neighbors(act["id"])["out"]:
             if n["link"] == "activity_by" and n["object"]:
                 out.add(_person_uid(onto, n["object"]))
-    # Leave（区间包含 day）→ leave_of → Person
-    for lv in onto.query_objects(type="Leave"):
-        start = lv["props"].get("start_date")
-        end = lv["props"].get("end_date") or start
-        if start and start <= day <= end:
-            for n in onto.neighbors(lv["id"])["out"]:
-                if n["link"] == "leave_of" and n["object"]:
-                    out.add(_person_uid(onto, n["object"]))
+    out |= _span_userids(onto, day, "Leave", "leave_of")   # 请假当天算已覆盖
+    out |= _span_userids(onto, day, "Trip", "trip_of")     # 出差当天算已覆盖
     return out
 
 

@@ -83,9 +83,28 @@ def test_month_calendar_with_leave() -> None:
     print("[OK] month_calendar 把请假落到对应日期（含跨天）")
 
 
+def test_month_calendar_with_trip() -> None:
+    st, onto = _fresh()
+    _cache_year(st, 2026, [])
+    pid = onto.apply_action("create_object", {"type": "Person", "title": "zs",
+        "props": {"userid": "zs", "name": "张三"}}, **AG)["target_ids"][0]
+    tid = onto.apply_action("create_object", {"type": "Trip", "title": "t",
+        "props": {"start_date": "2026-06-24", "end_date": "2026-06-27",
+                  "location": "嘉兴", "purpose": "培训"}}, **AG)["target_ids"][0]
+    onto.apply_action("add_link", {"type": "trip_of", "from_id": tid, "to_id": pid}, **AG)
+    days = workcal.month_calendar(st, onto, "2026-06")
+    d25 = next(x for x in days if x["date"] == "2026-06-25")
+    assert d25["trips"] and d25["trips"][0]["name"] == "张三" \
+        and d25["trips"][0]["location"] == "嘉兴"
+    assert next(x for x in days if x["date"] == "2026-06-23")["trips"] == []  # 区间外
+    st.close()
+    print("[OK] month_calendar 把出差落到对应日期")
+
+
 if __name__ == "__main__":
     test_classify()
     test_special_days_cache_no_network()
     test_month_days()
     test_month_calendar_with_leave()
+    test_month_calendar_with_trip()
     print("\n工作日历测试通过 [PASS]")

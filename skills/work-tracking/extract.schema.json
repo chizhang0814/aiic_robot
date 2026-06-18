@@ -11,10 +11,20 @@
         "period": { "type": "string", "enum": ["am", "pm", "full"], "description": "半天颗粒度：上午=am、下午=pm、整天或未说明=full" }
       }
     },
+    "trip": {
+      "type": ["object", "null"],
+      "description": "若消息表达出差（去外地办事/培训/开会等），填此对象；否则 null",
+      "properties": {
+        "start_date": { "type": "string", "description": "YYYY-MM-DD" },
+        "end_date": { "type": "string", "description": "YYYY-MM-DD，单天则与 start_date 相同" },
+        "location": { "type": ["string", "null"], "description": "出差地点，如 嘉兴；没说则 null" },
+        "purpose": { "type": ["string", "null"], "description": "出差事由/做什么，如 参加新任职干部培训班" }
+      }
+    },
     "intent": {
       "type": "array",
-      "items": { "type": "string", "enum": ["report", "leave", "question", "chitchat"] },
-      "description": "本条消息的意图，可多选：汇报工作=report、请假=leave、提问=question、问候/闲聊=chitchat"
+      "items": { "type": "string", "enum": ["report", "leave", "trip", "question", "chitchat"] },
+      "description": "本条消息的意图，可多选：汇报工作=report、请假=leave、出差=trip、提问=question、问候/闲聊=chitchat"
     },
     "question_text": {
       "type": ["string", "null"],

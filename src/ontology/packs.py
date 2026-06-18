@@ -18,6 +18,8 @@ WORK_TRACKING = {
         {"name": "Task", "label": "任务", "props": ["title", "started_on", "last_on", "status"]},
         {"name": "Blocker", "label": "卡点", "props": ["text", "status"]},
         {"name": "Leave", "label": "请假", "props": ["start_date", "end_date", "period"]},
+        {"name": "Trip", "label": "出差",
+         "props": ["start_date", "end_date", "location", "purpose"]},
     ],
     "links": [
         {"name": "activity_by", "label": "由谁做", "from": "Activity", "to": "Person"},
@@ -28,6 +30,7 @@ WORK_TRACKING = {
         {"name": "activity_raises", "label": "引出卡点", "from": "Activity", "to": "Blocker"},
         {"name": "blocker_on", "label": "卡在", "from": "Blocker", "to": "Task"},
         {"name": "leave_of", "label": "请假人", "from": "Leave", "to": "Person"},
+        {"name": "trip_of", "label": "出差人", "from": "Trip", "to": "Person"},
         {"name": "member_of", "label": "属于部门", "from": "Person", "to": "Department"},
         {"name": "dept_part_of", "label": "上级部门", "from": "Department", "to": "Department"},
     ],
