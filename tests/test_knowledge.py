@@ -164,7 +164,45 @@ def test_extract_retry() -> None:
     print("[OK] 抽取失败自动重试，第3次成功")
 
 
+def test_dedup_helper() -> None:
+    cfg = Config(bot_id="b", bot_secret="s", corpid="", admin_userid="", db_path="x",
+                 anthropic_api_key="x")
+    ingest.llm_complete = lambda *a, **k: '{"duplicate": true}'
+    assert ingest._is_dup_activity(cfg, ["参加党委学习"], "上午去开了党委理论学习会") is True
+    ingest.llm_complete = lambda *a, **k: '{"duplicate": false}'
+    assert ingest._is_dup_activity(cfg, ["写代码"], "开会") is False
+    assert ingest._is_dup_activity(cfg, [], "任何") is False  # 无已记录 → 直接 False，不调用
+    print("[OK] _is_dup_activity 判定")
+
+
+def test_ingest_skips_semantic_duplicate() -> None:
+    db = os.path.join(tempfile.mkdtemp(), "kd.db")
+    st = Storage(db)
+    onto = OntologyService(st.db)
+    onto.register_packs()
+    cfg = Config(bot_id="b", bot_secret="s", corpid="", admin_userid="", db_path=db,
+                 anthropic_api_key="x")
+    entry = {"project_ref": None, "task_text": "参加党委理论学习", "task_title": None,
+             "category": "other", "status": "done", "blocker_text": None,
+             "work_dates": ["2026-06-18"], "date_basis": "explicit", "confidence": 0.9}
+    _patch({"is_leave": False, "leave": None, "intent": ["report"],
+            "question_text": None, "entries": [entry]})
+    asyncio.run(ingest.ingest_message(cfg, st, onto, body("党委学习", msgid="d1"), TS))
+    assert len(onto.query_objects(type="Activity")) == 1, "首条应建 1 个 Activity"
+    # 第二条同样内容、不同 msgid → 强制判为重复 → 不再建 Activity
+    orig = ingest._is_dup_activity
+    ingest._is_dup_activity = lambda *a, **k: True
+    try:
+        asyncio.run(ingest.ingest_message(cfg, st, onto, body("党委学习", msgid="d2"), TS))
+    finally:
+        ingest._is_dup_activity = orig
+    assert len(onto.query_objects(type="Activity")) == 1, "语义重复未被去重"
+    print("[OK] 语义重复活动被跳过，不建重复对象")
+
+
 if __name__ == "__main__":
     run()
     test_extract_retry()
+    test_dedup_helper()
+    test_ingest_skips_semantic_duplicate()
     print("\n抽取→Ontology 测试通过 [PASS]")
