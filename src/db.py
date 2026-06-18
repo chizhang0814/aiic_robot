@@ -8,11 +8,20 @@
 """
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 import threading
 import time as _time
 from contextlib import contextmanager
+
+log = logging.getLogger("db")
+
+# 初次连接时若 Postgres 还在启动/恢复（Docker 刚拉起、崩溃恢复），最多等这么久
+DB_STARTUP_WAIT = 120
+# 这些是"DB 暂时还没就绪"的瞬时错误特征——遇到就等待重试；其它（如认证失败）立即抛
+_DB_TRANSIENT = ("starting up", "recovery mode", "the database system is",
+                 "refused", "could not connect", "connection failed", "timeout")
 
 
 class IntegrityError(Exception):
@@ -39,7 +48,28 @@ class Database:
         self.url = url
         self.is_pg = is_pg(url)
         self._lock = threading.RLock()
-        self._open()
+        self._open_initial()
+
+    def _open_initial(self) -> None:
+        """初次连接：Postgres 还在启动/恢复时等待重试（最多 DB_STARTUP_WAIT 秒）。
+        非瞬时错误（认证失败、库不存在等）立即抛出，不空等。"""
+        if not self.is_pg:
+            self._open()
+            return
+        deadline = _time.time() + DB_STARTUP_WAIT
+        delay = 1.0
+        while True:
+            try:
+                self._open()
+                return
+            except Exception as e:  # noqa: BLE001
+                msg = str(e).lower()
+                if not any(k in msg for k in _DB_TRANSIENT) or _time.time() >= deadline:
+                    raise
+                log.warning("数据库尚未就绪（%s），%.0fs 后重试…",
+                            str(e).splitlines()[-1][:80], delay)
+                _time.sleep(delay)
+                delay = min(delay * 2, 5)
 
     def _open(self) -> None:
         if self.is_pg:
