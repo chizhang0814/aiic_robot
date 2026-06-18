@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -161,6 +162,28 @@ def create_app(bridge: Bridge) -> FastAPI:
     async def send_now(body: SendNowIn, user: str = auth):
         cid = await send_campaign(bridge, "即时群发", body.message, body.recipients)
         return {"campaign_id": cid}
+
+    # ---------- 收件箱（员工发来的消息） ----------
+    @app.get("/api/messages")
+    def messages(limit: int = 100, user: str = auth):
+        msgs = st.list_recent_messages(min(limit, 500))
+        ingested = {o["props"].get("source_msgid") for o in onto.query_objects()
+                    if o["props"].get("source_msgid")}
+        for m in msgs:
+            m["ingested"] = m["msgid"] in ingested
+        return msgs
+
+    @app.post("/api/messages/{msgid}/reingest")
+    async def reingest_message(msgid: str, user: str = auth):
+        raw = st.get_reply_raw(msgid)
+        if not raw:
+            raise HTTPException(404, "消息不存在")
+        if any(o["props"].get("source_msgid") == msgid for o in onto.query_objects()):
+            return {"ok": False, "already": True}
+        from ..knowledge.ingest import ingest_message
+        body = json.loads(raw)
+        res = await ingest_message(bridge.config, st, onto, body, time.time())
+        return {"ok": True, "result": res}
 
     # ---------- 调度任务 ----------
     @app.get("/api/jobs")
