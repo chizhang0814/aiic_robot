@@ -16,6 +16,17 @@ from .skill import load_skill_file
 
 log = logging.getLogger("reply")
 
+# 抽取失败(重试后仍失败)时的固定兜底回执——确保员工不会"已读不回"
+FALLBACK_ACK = "收到你的消息了～系统刚才有点忙，没能马上整理，我已记下，稍后会处理。"
+
+
+async def send_fallback_ack(client, body: dict) -> None:
+    """抽取失败时给员工发一句固定回执（不调大模型）。失败静默跳过。"""
+    try:
+        await client.send_markdown(body.get("from", {}).get("userid", ""), FALLBACK_ACK)
+    except Exception as e:  # noqa: BLE001
+        log.warning("兜底回执发送失败 msgid=%s: %s", body.get("msgid"), e)
+
 
 def compose_reply(config: Config, original: str, facts: str, answer: str | None) -> str:
     """调大模型把(原消息 + 已记录事实 + 问答结果)组织成自然语言回复。"""

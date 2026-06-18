@@ -135,6 +135,36 @@ def run() -> None:
     st.close()
 
 
+def test_extract_retry() -> None:
+    """抽取失败(瞬时)应自动重试，第3次成功。"""
+    db = os.path.join(tempfile.mkdtemp(), "kr.db")
+    st = Storage(db)
+    onto = OntologyService(st.db)
+    onto.register_packs()
+    cfg = Config(bot_id="b", bot_secret="s", corpid="", admin_userid="", db_path=db,
+                 anthropic_api_key="x")
+    good = json.dumps({"is_leave": False, "leave": None, "intent": ["report"],
+                       "question_text": None, "entries": [
+                           {"task_text": "x", "category": "tech", "status": "doing",
+                            "blocker_text": None, "work_dates": ["2026-06-18"],
+                            "date_basis": "inferred", "confidence": 0.9}]})
+    calls = {"n": 0}
+
+    def flaky(*a, **k):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise TimeoutError("transient")
+        return good
+
+    ingest.llm_complete = flaky
+    data = ingest.extract(cfg, onto, "u1", "2026-06-18", "今天做了X")
+    assert calls["n"] == 3, calls
+    assert data["entries"], data
+    st.close()
+    print("[OK] 抽取失败自动重试，第3次成功")
+
+
 if __name__ == "__main__":
     run()
+    test_extract_retry()
     print("\n抽取→Ontology 测试通过 [PASS]")

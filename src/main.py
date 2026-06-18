@@ -76,9 +76,14 @@ def build_reply_handler(storage: Storage, config: Config, onto: OntologyService,
 
     async def _ingest_then_reply(config, storage, onto, client, body) -> None:
         result = await ingest_message(config, storage, onto, body, time.time())
-        if config.auto_reply_enabled and result:
-            from .knowledge.reply import maybe_reply
+        if not config.auto_reply_enabled:
+            return
+        from .knowledge.reply import maybe_reply, send_fallback_ack
+        if result:
             await maybe_reply(config, onto, client, result, body)
+        elif (extract_text(body) or "").strip():
+            # 有文本但抽取失败(返回 None) → 兜底回执，杜绝"已读不回"
+            await send_fallback_ack(client, body)
 
     return on_reply
 
