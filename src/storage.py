@@ -67,6 +67,10 @@ CREATE TABLE IF NOT EXISTS analyses (
     prompt TEXT NOT NULL, provider TEXT, model TEXT, status TEXT NOT NULL, msg_count INTEGER,
     result TEXT, error TEXT, created_at REAL NOT NULL, finished_at REAL);
 
+-- 节假日缓存（按年存 holiday-cn 原始 JSON，工作日历用）
+CREATE TABLE IF NOT EXISTS holiday_cache (
+    year INTEGER PRIMARY KEY, data TEXT NOT NULL, fetched_at REAL NOT NULL);
+
 -- ===== Ontology 核心（P1）；旧知识库表(projects/work_entries/leaves/review_queue)已于 P8 退役 =====
 CREATE TABLE IF NOT EXISTS object_types (
     name TEXT PRIMARY KEY, label TEXT, domain TEXT, prop_schema TEXT, icon TEXT,

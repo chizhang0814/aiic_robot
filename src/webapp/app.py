@@ -163,6 +163,17 @@ def create_app(bridge: Bridge) -> FastAPI:
         cid = await send_campaign(bridge, "即时群发", body.message, body.recipients)
         return {"campaign_id": cid}
 
+    # ---------- 工作日历 ----------
+    @app.get("/api/calendar")
+    def calendar(month: str | None = None, user: str = auth):
+        import re as _re
+        if not month:
+            month = time.strftime("%Y-%m", time.localtime())
+        if not _re.fullmatch(r"\d{4}-\d{2}", month):
+            raise HTTPException(400, "month 需为 YYYY-MM")
+        from ..workcal import month_calendar
+        return {"month": month, "days": month_calendar(st, onto, month)}
+
     # ---------- 收件箱（员工发来的消息） ----------
     @app.get("/api/messages")
     def messages(limit: int = 100, user: str = auth):
