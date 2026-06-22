@@ -71,6 +71,12 @@ CREATE TABLE IF NOT EXISTS analyses (
 CREATE TABLE IF NOT EXISTS holiday_cache (
     year INTEGER PRIMARY KEY, data TEXT NOT NULL, fetched_at REAL NOT NULL);
 
+-- 管理员助手 agent 的审批队列（gated 动作待批/已决）
+CREATE TABLE IF NOT EXISTS agent_actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, params TEXT NOT NULL,
+    summary TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+    created_at REAL NOT NULL, decided_at REAL, decided_by TEXT, result TEXT);
+
 -- ===== Ontology 核心（P1）；旧知识库表(projects/work_entries/leaves/review_queue)已于 P8 退役 =====
 CREATE TABLE IF NOT EXISTS object_types (
     name TEXT PRIMARY KEY, label TEXT, domain TEXT, prop_schema TEXT, icon TEXT,
@@ -231,6 +237,38 @@ class Storage:
         """取某条消息的原始 body JSON（用于重新解析）。"""
         row = self.db.one("SELECT raw FROM replies WHERE msgid=?", (msgid,))
         return row["raw"] if row else None
+
+    # ---- 管理员助手 agent：审批队列 ----
+    def enqueue_action(self, action: str, params: dict, summary: str) -> int:
+        return self.db.insert(
+            "INSERT INTO agent_actions(action,params,summary,status,created_at) "
+            "VALUES(?,?,?,?,?) RETURNING id",
+            (action, json.dumps(params, ensure_ascii=False), summary, "pending", time.time()))
+
+    def list_pending_actions(self, within_seconds: float | None = None) -> list[dict]:
+        rows = self.db.query(
+            "SELECT * FROM agent_actions WHERE status='pending' ORDER BY id DESC")
+        out = []
+        for r in rows:
+            if within_seconds is not None and time.time() - r["created_at"] > within_seconds:
+                continue
+            r = dict(r); r["params"] = json.loads(r["params"])
+            out.append(r)
+        return out
+
+    def get_action(self, action_id: int) -> dict | None:
+        r = self.db.one("SELECT * FROM agent_actions WHERE id=?", (action_id,))
+        if not r:
+            return None
+        r = dict(r); r["params"] = json.loads(r["params"])
+        return r
+
+    def decide_action(self, action_id: int, approve: bool, by: str,
+                      status: str | None = None, result: str | None = None) -> None:
+        new_status = status or ("approved" if approve else "rejected")
+        self.db.execute(
+            "UPDATE agent_actions SET status=?, decided_at=?, decided_by=?, result=? WHERE id=?",
+            (new_status, time.time(), by, result, action_id))
 
     def failed_userids(self, campaign_id: int) -> list[str]:
         """该活动中最终未送达的人：有 failed 记录且（重发后）仍无 sent 记录。"""
