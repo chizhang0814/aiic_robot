@@ -270,6 +270,12 @@ class Storage:
             "UPDATE agent_actions SET status=?, decided_at=?, decided_by=?, result=? WHERE id=?",
             (new_status, time.time(), by, result, action_id))
 
+    def claim_action(self, action_id: int) -> bool:
+        """原子认领：pending → executing。返回是否认领成功（防并发双执行）。"""
+        return self.db.execute_rowcount(
+            "UPDATE agent_actions SET status='executing' WHERE id=? AND status='pending'",
+            (action_id,)) == 1
+
     def failed_userids(self, campaign_id: int) -> list[str]:
         """该活动中最终未送达的人：有 failed 记录且（重发后）仍无 sent 记录。"""
         rows = self.db.query(

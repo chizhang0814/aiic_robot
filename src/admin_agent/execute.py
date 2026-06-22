@@ -27,9 +27,12 @@ async def execute_action(ctx: AgentCtx, action_id: int, approve: bool, by: str) 
         return {"status": "rejected"}
     tool = TOOLS.get(a["action"])
     if not tool:
-        ctx.storage.decide_action(action_id, False, by, status="rejected",
-                                  result="未知工具")
-        return {"status": "rejected", "note": "未知工具"}
+        ctx.storage.decide_action(action_id, False, by, status="error", result="未知工具")
+        return {"status": "error", "note": "未知工具"}
+    # 原子认领，防并发双执行（双击批准 / webhook 重投）
+    if not ctx.storage.claim_action(action_id):
+        cur = ctx.storage.get_action(action_id)
+        return {"status": cur["status"] if cur else "not_found", "note": "已被处理"}
     try:
         ret = tool.fn(ctx, a["params"])
         if inspect.isawaitable(ret):
@@ -39,7 +42,7 @@ async def execute_action(ctx: AgentCtx, action_id: int, approve: bool, by: str) 
         log.info("admin-agent 执行 %s by=%s → %s", a["action"], by, ret)
         return {"status": "executed", "result": ret}
     except Exception as e:  # noqa: BLE001
-        ctx.storage.decide_action(action_id, True, by, status="executed",
+        ctx.storage.decide_action(action_id, True, by, status="failed",
                                   result=f"执行出错：{e}")
         log.warning("admin-agent 执行 %s 出错：%s", a["action"], e)
-        return {"status": "executed", "error": str(e)}
+        return {"status": "failed", "error": str(e)}

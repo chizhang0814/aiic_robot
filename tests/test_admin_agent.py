@@ -191,6 +191,24 @@ def test_send_records_failures() -> None:
     print("[OK] 发送失败记 failed，不静默丢弃")
 
 
+def test_execute_no_double_run() -> None:
+    st = _st(); ctx = _ctx(st)
+    st.upsert_contact("u1", name="张三")
+    aid = st.enqueue_action("send_message", {"recipients": ["u1"], "message": "hi"}, "..")
+
+    async def both():
+        import asyncio
+        return await asyncio.gather(
+            X.execute_action(ctx, aid, True, "a"),
+            X.execute_action(ctx, aid, True, "a"))
+    r1, r2 = _aio.run(both())
+    assert len(ctx.client.sent) == 1, ctx.client.sent          # 只发一次
+    statuses = {r1["status"], r2["status"]}
+    assert "executed" in statuses                              # 一个真执行
+    assert st.get_action(aid)["status"] == "executed"
+    print("[OK] 并发双批准只执行一次（原子认领）")
+
+
 if __name__ == "__main__":
     test_agent_actions_queue()
     test_tool_registry_tiers()
@@ -203,4 +221,5 @@ if __name__ == "__main__":
     test_execute_reject_no_send()
     test_execute_expired()
     test_send_records_failures()
+    test_execute_no_double_run()
     print("\n管理员助手测试通过 [PASS]")
