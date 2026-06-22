@@ -244,6 +244,14 @@ def test_assistant_endpoints() -> None:
     print("[OK] Web /api/assistant 对话 + 审批执行")
 
 
+def test_wecom_admin_routing() -> None:
+    from src import main as M
+    assert M._is_admin_command({"from": {"userid": "boss"}, "chattype": "single"}, "boss") is True
+    assert M._is_admin_command({"from": {"userid": "u1"}, "chattype": "single"}, "boss") is False
+    assert M._is_admin_command({"from": {"userid": "boss"}, "chattype": "group"}, "boss") is False
+    print("[OK] 企微路由：仅管理员单聊进 admin_agent")
+
+
 if __name__ == "__main__":
     test_agent_actions_queue()
     test_tool_registry_tiers()
@@ -258,4 +266,5 @@ if __name__ == "__main__":
     test_send_records_failures()
     test_execute_no_double_run()
     test_assistant_endpoints()
+    test_wecom_admin_routing()
     print("\n管理员助手测试通过 [PASS]")

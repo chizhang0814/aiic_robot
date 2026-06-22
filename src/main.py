@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import json
 import logging
+import re
 import time
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -52,6 +53,12 @@ def build_status_handler(storage: Storage):
     return on_status
 
 
+def _is_admin_command(body: dict, admin_userid: str) -> bool:
+    """管理员单聊消息 → 走 admin_agent（而非员工 ingest）。"""
+    return bool(admin_userid) and body.get("from", {}).get("userid") == admin_userid \
+        and body.get("chattype", "single") != "group"
+
+
 def build_reply_handler(storage: Storage, config: Config, onto: OntologyService, client):
     async def on_reply(body: dict) -> None:
         msgid = body.get("msgid", "")
@@ -72,7 +79,10 @@ def build_reply_handler(storage: Storage, config: Config, onto: OntologyService,
             asyncio.create_task(download_media(config, storage, body))
         # 知识库抽取：单聊文本/语音(已转写)即抽取成 Ontology 对象/关系；可选对话式回复
         if is_new and content and body.get("chattype", "single") != "group":
-            asyncio.create_task(_ingest_then_reply(config, storage, onto, client, body))
+            if _is_admin_command(body, config.admin_userid):
+                asyncio.create_task(_admin_turn(config, storage, onto, client, body, content))
+            else:
+                asyncio.create_task(_ingest_then_reply(config, storage, onto, client, body))
 
     async def _ingest_then_reply(config, storage, onto, client, body) -> None:
         result = await ingest_message(config, storage, onto, body, time.time())
@@ -84,6 +94,35 @@ def build_reply_handler(storage: Storage, config: Config, onto: OntologyService,
         elif (extract_text(body) or "").strip():
             # 有文本但抽取失败(返回 None) → 兜底回执，杜绝"已读不回"
             await send_fallback_ack(client, body)
+
+    async def _admin_turn(config, storage, onto, client, body, content) -> None:
+        import time as _t
+        from .admin_agent.ctx import AgentCtx
+        from .admin_agent.execute import execute_action
+        from .admin_agent.loop import run_admin_turn
+        from .throttle import ChatRateLimiter
+        uid = body.get("from", {}).get("userid", "")
+        ctx = AgentCtx(config=config, storage=storage, onto=onto, client=client,
+                       limiter=ChatRateLimiter(config.rate_per_minute, config.rate_per_hour),
+                       today=_t.strftime("%Y-%m-%d", _t.localtime()))
+        text = content.strip()
+        # 「批准 N」：执行该管理员最近一批待批动作的第 N 条
+        m = re.match(r"^\s*批准\s*(\d+)\s*$", text)
+        if m:
+            pend = storage.list_pending_actions(within_seconds=1800)
+            idx = int(m.group(1)) - 1
+            if 0 <= idx < len(pend):
+                res = await execute_action(ctx, pend[idx]["id"], True, uid)
+                await client.send_markdown(uid, f"已执行：{res.get('status')}")
+            else:
+                await client.send_markdown(uid, "没有找到对应的待审批动作。")
+            return
+        out = await asyncio.to_thread(run_admin_turn, ctx, text, [])
+        reply = out["reply"]
+        if out["pending_actions"]:
+            lines = [f"{i + 1}. {p['summary']}" for i, p in enumerate(out["pending_actions"])]
+            reply += "\n\n待审批：\n" + "\n".join(lines) + "\n回复『批准 N』执行第 N 条。"
+        await client.send_markdown(uid, reply)
 
     return on_reply
 
