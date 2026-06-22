@@ -14,6 +14,9 @@ from src.admin_agent.ctx import AgentCtx
 from src.admin_agent import tools as T
 from src.ontology.service import OntologyService
 
+import json as _json
+from src.admin_agent import loop as L
+
 
 def _st():
     return Storage(os.path.join(tempfile.mkdtemp(), "aa.db"))
@@ -89,9 +92,60 @@ def test_send_summary_lists_names() -> None:
     print("[OK] 发消息摘要含收件人姓名+文案")
 
 
+def _script_llm(steps):
+    """按序返回 steps 里的 JSON 字符串（每次调用吐一条）。"""
+    seq = iter(steps)
+
+    def fake(*a, **k):
+        return next(seq)
+    return fake
+
+
+def test_loop_read_then_final() -> None:
+    st = _st(); ctx = _ctx(st)
+    L.llm_complete = _script_llm([
+        _json.dumps({"action": "missing_report", "args": {}}),
+        _json.dumps({"final": "今天没有人漏报。"}),
+    ])
+    out = L.run_admin_turn(ctx, "今天谁漏报了", [])
+    assert out["reply"] == "今天没有人漏报。"
+    assert out["pending_actions"] == []
+    print("[OK] 循环：read 工具 → final，无待批")
+
+
+def test_loop_gated_enqueues_not_executes() -> None:
+    st = _st(); ctx = _ctx(st)
+    st.upsert_contact("u1", name="张三")
+    L.llm_complete = _script_llm([
+        _json.dumps({"action": "send_message",
+                     "args": {"recipients": ["u1"], "message": "请补日报"}}),
+        _json.dumps({"final": "已为你拟好催办，请审批。"}),
+    ])
+    out = L.run_admin_turn(ctx, "催一下张三", [])
+    assert ctx.client.sent == []                      # gated 未执行
+    assert len(out["pending_actions"]) == 1
+    assert "张三" in out["pending_actions"][0]["summary"]
+    assert st.list_pending_actions()[0]["action"] == "send_message"
+    print("[OK] 循环：gated 进队列、不执行")
+
+
+def test_loop_llm_error_safe() -> None:
+    st = _st(); ctx = _ctx(st)
+
+    def boom(*a, **k):
+        raise RuntimeError("provider down")
+    L.llm_complete = boom
+    out = L.run_admin_turn(ctx, "随便", [])
+    assert "暂时不可用" in out["reply"] and out["pending_actions"] == []
+    print("[OK] 循环：LLM 失败安全兜底")
+
+
 if __name__ == "__main__":
     test_agent_actions_queue()
     test_tool_registry_tiers()
     test_read_and_write_safe_tools()
     test_send_summary_lists_names()
+    test_loop_read_then_final()
+    test_loop_gated_enqueues_not_executes()
+    test_loop_llm_error_safe()
     print("\n管理员助手测试通过 [PASS]")
