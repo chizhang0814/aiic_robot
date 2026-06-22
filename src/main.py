@@ -102,27 +102,38 @@ def build_reply_handler(storage: Storage, config: Config, onto: OntologyService,
         from .admin_agent.loop import run_admin_turn
         from .throttle import ChatRateLimiter
         uid = body.get("from", {}).get("userid", "")
-        ctx = AgentCtx(config=config, storage=storage, onto=onto, client=client,
-                       limiter=ChatRateLimiter(config.rate_per_minute, config.rate_per_hour),
-                       today=_t.strftime("%Y-%m-%d", _t.localtime()))
-        text = content.strip()
-        # 「批准 N」：执行该管理员最近一批待批动作的第 N 条
-        m = re.match(r"^\s*批准\s*(\d+)\s*$", text)
-        if m:
-            pend = storage.list_pending_actions(within_seconds=1800)
-            idx = int(m.group(1)) - 1
-            if 0 <= idx < len(pend):
-                res = await execute_action(ctx, pend[idx]["id"], True, uid)
-                await client.send_markdown(uid, f"已执行：{res.get('status')}")
-            else:
-                await client.send_markdown(uid, "没有找到对应的待审批动作。")
-            return
-        out = await asyncio.to_thread(run_admin_turn, ctx, text, [])
-        reply = out["reply"]
-        if out["pending_actions"]:
-            lines = [f"{i + 1}. {p['summary']}" for i, p in enumerate(out["pending_actions"])]
-            reply += "\n\n待审批：\n" + "\n".join(lines) + "\n回复『批准 N』执行第 N 条。"
-        await client.send_markdown(uid, reply)
+        try:
+            ctx = AgentCtx(config=config, storage=storage, onto=onto, client=client,
+                           limiter=ChatRateLimiter(config.rate_per_minute, config.rate_per_hour),
+                           today=_t.strftime("%Y-%m-%d", _t.localtime()))
+            text = content.strip()
+            # 「批准 N」：执行当前待批列表的第 N 条（与下方展示同一来源、同序，保证编号一致）
+            m = re.match(r"^\s*批准\s*(\d+)\s*$", text)
+            if m:
+                pend = storage.list_pending_actions(within_seconds=1800)
+                idx = int(m.group(1)) - 1
+                if 0 <= idx < len(pend):
+                    res = await execute_action(ctx, pend[idx]["id"], True, uid)
+                    detail = res.get("error") or res.get("note")
+                    await client.send_markdown(
+                        uid, f"已执行：{res.get('status')}" + (f"（{detail}）" if detail else ""))
+                else:
+                    await client.send_markdown(uid, "没有找到对应的待审批动作。")
+                return
+            out = await asyncio.to_thread(run_admin_turn, ctx, text, [])
+            reply = out["reply"]
+            if out["pending_actions"]:
+                # 展示与「批准 N」用同一份 list_pending_actions（同序），保证编号一致
+                pend = storage.list_pending_actions(within_seconds=1800)
+                lines = [f"{i + 1}. {p['summary']}" for i, p in enumerate(pend)]
+                reply += "\n\n待审批：\n" + "\n".join(lines) + "\n回复『批准 N』执行第 N 条。"
+            await client.send_markdown(uid, reply)
+        except Exception as e:  # noqa: BLE001  绝不让管理员『已读不回』
+            log.warning("管理员助手处理失败 uid=%s: %s", uid, e)
+            try:
+                await client.send_markdown(uid, "助手处理出错了，请稍后再试。")
+            except Exception:  # noqa: BLE001
+                pass
 
     return on_reply
 

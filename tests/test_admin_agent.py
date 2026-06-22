@@ -252,6 +252,16 @@ def test_wecom_admin_routing() -> None:
     print("[OK] 企微路由：仅管理员单聊进 admin_agent")
 
 
+def test_pending_order_consistent() -> None:
+    # 「批准 N」与展示用同一份 list_pending_actions（DESC）；最新的在第 1 位
+    st = _st()
+    a = st.enqueue_action("delete_object", {"id": 1}, "删A")
+    b = st.enqueue_action("delete_object", {"id": 2}, "删B")
+    pend = st.list_pending_actions(within_seconds=1800)
+    assert [p["id"] for p in pend] == [b, a]      # 最新(B)在 idx 0 → 批准 1 = 展示第 1 条
+    print("[OK] 待批列表展示与审批同序（最新在前）")
+
+
 if __name__ == "__main__":
     test_agent_actions_queue()
     test_tool_registry_tiers()
@@ -267,4 +277,5 @@ if __name__ == "__main__":
     test_execute_no_double_run()
     test_assistant_endpoints()
     test_wecom_admin_routing()
+    test_pending_order_consistent()
     print("\n管理员助手测试通过 [PASS]")
