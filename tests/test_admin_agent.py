@@ -17,6 +17,9 @@ from src.ontology.service import OntologyService
 import json as _json
 from src.admin_agent import loop as L
 
+import asyncio as _aio
+from src.admin_agent import execute as X
+
 
 def _st():
     return Storage(os.path.join(tempfile.mkdtemp(), "aa.db"))
@@ -140,6 +143,54 @@ def test_loop_llm_error_safe() -> None:
     print("[OK] 循环：LLM 失败安全兜底")
 
 
+def test_execute_approve_sends() -> None:
+    st = _st(); ctx = _ctx(st)
+    st.upsert_contact("u1", name="张三")
+    aid = st.enqueue_action("send_message", {"recipients": ["u1"], "message": "请补日报"},
+                            "给 张三 发送：请补日报")
+    res = _aio.run(X.execute_action(ctx, aid, True, "admin"))
+    assert res["status"] == "executed"
+    assert ctx.client.sent and ctx.client.sent[0] == ("u1", "请补日报")  # 真发了
+    assert st.get_action(aid)["status"] == "executed"
+    print("[OK] 批准 → 执行 gated（真发送）")
+
+
+def test_execute_reject_no_send() -> None:
+    st = _st(); ctx = _ctx(st)
+    st.upsert_contact("u1", name="张三")
+    aid = st.enqueue_action("send_message", {"recipients": ["u1"], "message": "x"}, "..")
+    res = _aio.run(X.execute_action(ctx, aid, False, "admin"))
+    assert res["status"] == "rejected" and ctx.client.sent == []
+    print("[OK] 驳回 → 不执行")
+
+
+def test_execute_expired() -> None:
+    st = _st(); ctx = _ctx(st)
+    aid = st.enqueue_action("delete_object", {"id": 1}, "删 #1")
+    st.db.execute("UPDATE agent_actions SET created_at=? WHERE id=?",
+                  (_t.time() - X.ACTION_TTL - 10, aid))
+    res = _aio.run(X.execute_action(ctx, aid, True, "admin"))
+    assert res["status"] == "expired" and st.get_action(aid)["status"] == "expired"
+    print("[OK] 过期动作拒绝执行")
+
+
+def test_send_records_failures() -> None:
+    # 改进：发送失败也记一条 failed（不再静默丢弃）
+    st = _st(); ctx = _ctx(st)
+    st.upsert_contact("u1", name="张三")
+
+    class _BadClient:
+        def __init__(self): self.sent = []
+        async def send_markdown(self, uid, c):
+            self.sent.append((uid, c)); return {"errcode": 95000, "errmsg": "boom"}
+    ctx.client = _BadClient()
+    aid = st.enqueue_action("send_message", {"recipients": ["u1"], "message": "hi"}, "给 张三 发送：hi")
+    _aio.run(X.execute_action(ctx, aid, True, "admin"))
+    rows = st.db.query("SELECT status FROM sends WHERE userid='u1'")
+    assert rows and rows[0]["status"] == "failed"   # 失败被记录
+    print("[OK] 发送失败记 failed，不静默丢弃")
+
+
 if __name__ == "__main__":
     test_agent_actions_queue()
     test_tool_registry_tiers()
@@ -148,4 +199,8 @@ if __name__ == "__main__":
     test_loop_read_then_final()
     test_loop_gated_enqueues_not_executes()
     test_loop_llm_error_safe()
+    test_execute_approve_sends()
+    test_execute_reject_no_send()
+    test_execute_expired()
+    test_send_records_failures()
     print("\n管理员助手测试通过 [PASS]")

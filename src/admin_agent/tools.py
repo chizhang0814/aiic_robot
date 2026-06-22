@@ -85,6 +85,8 @@ async def _send_message(ctx, args):
         if (ack or {}).get("errcode", 0) == 0:
             ctx.storage.record_send(uid, msg, None)
             sent += 1
+        else:
+            ctx.storage.record_send(uid, msg, None, status="failed", error=str(ack))
     return {"sent": sent, "total": len(uids)}
 
 
