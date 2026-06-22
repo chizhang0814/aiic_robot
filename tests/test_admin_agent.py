@@ -209,6 +209,41 @@ def test_execute_no_double_run() -> None:
     print("[OK] 并发双批准只执行一次（原子认领）")
 
 
+def test_assistant_endpoints() -> None:
+    from fastapi.testclient import TestClient
+    from src.webapp.app import create_app
+    from src.webapp.service import Bridge
+    from src.config import Config
+
+    st = _st(); st.upsert_contact("u1", name="张三")
+
+    class _Cli:
+        def __init__(self): self._connected = type("E", (), {"is_set": lambda s: True})()
+        async def send_markdown(self, uid, c): self.sent = getattr(self, "sent", []) + [(uid, c)]; return {"errcode": 0}
+
+    class _Lim:
+        async def acquire(self, uid): return None
+    cfg = Config(bot_id="b", bot_secret="s", corpid="", admin_userid="boss", db_path="x",
+                 anthropic_api_key="x", web_admin_user="admin", web_admin_password="pw",
+                 web_secret="sek")
+    bridge = Bridge(config=cfg, storage=st, client=_Cli(), limiter=_Lim(), scheduler=None)
+    import src.webapp.app as appmod
+    appmod.run_admin_turn = lambda ctx, msg, hist: {
+        "reply": "已拟好催办，待审批。",
+        "pending_actions": [{"id": st.enqueue_action(
+            "send_message", {"recipients": ["u1"], "message": "请补日报"}, "给 张三 发送：请补日报")}]}
+    app = create_app(bridge); c = TestClient(app)
+    tok = c.post("/api/login", json={"username": "admin", "password": "pw"}).json()["token"]
+    H = {"Authorization": "Bearer " + tok}
+    assert c.post("/api/assistant", json={"message": "催办"}).status_code == 401   # 未登录
+    r = c.post("/api/assistant", json={"message": "把漏报的催一下"}, headers=H).json()
+    assert "待审批" in r["reply"] and len(r["pending_actions"]) == 1
+    aid = r["pending_actions"][0]["id"]
+    d = c.post(f"/api/assistant/actions/{aid}/decide", json={"approve": True}, headers=H).json()
+    assert d["status"] == "executed"
+    print("[OK] Web /api/assistant 对话 + 审批执行")
+
+
 if __name__ == "__main__":
     test_agent_actions_queue()
     test_tool_registry_tiers()
@@ -222,4 +257,5 @@ if __name__ == "__main__":
     test_execute_expired()
     test_send_records_failures()
     test_execute_no_double_run()
+    test_assistant_endpoints()
     print("\n管理员助手测试通过 [PASS]")

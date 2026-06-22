@@ -10,6 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from ..admin_agent.ctx import AgentCtx
+from ..admin_agent.execute import execute_action
+from ..admin_agent.loop import run_admin_turn
 from ..ontology.service import OntologyService
 from .auth import check_login, make_token, verify_token
 from .service import Bridge, execute_job, send_campaign, start_analysis, sync_job
@@ -72,6 +75,11 @@ class DecideIn(BaseModel):
     approve: bool
 
 
+class AssistantIn(BaseModel):
+    message: str
+    history: list = []
+
+
 def create_app(bridge: Bridge) -> FastAPI:
     app = FastAPI(title="aiic_robot 管理后台")
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
@@ -89,6 +97,26 @@ def create_app(bridge: Bridge) -> FastAPI:
         return u
 
     auth = Depends(require_user)
+
+    # ---------- 管理员助手 agent ----------
+    def _agent_ctx() -> AgentCtx:
+        import time as _t
+        return AgentCtx(config=bridge.config, storage=st, onto=onto,
+                        client=bridge.client, limiter=bridge.limiter,
+                        today=_t.strftime("%Y-%m-%d", _t.localtime()))
+
+    @app.post("/api/assistant")
+    async def assistant(body: AssistantIn, user: str = auth):
+        import asyncio as _a
+        return await _a.to_thread(run_admin_turn, _agent_ctx(), body.message, body.history)
+
+    @app.post("/api/assistant/actions/{action_id}/decide")
+    async def assistant_decide(action_id: int, body: DecideIn, user: str = auth):
+        return await execute_action(_agent_ctx(), action_id, body.approve, user)
+
+    @app.get("/api/assistant/pending")
+    def assistant_pending(user: str = auth):
+        return st.list_pending_actions(within_seconds=1800)
 
     # ---------- 登录 ----------
     @app.post("/api/login")
