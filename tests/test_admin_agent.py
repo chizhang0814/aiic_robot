@@ -8,6 +8,12 @@ import tempfile
 
 from src.storage import Storage
 
+import time as _t
+
+from src.admin_agent.ctx import AgentCtx
+from src.admin_agent import tools as T
+from src.ontology.service import OntologyService
+
 
 def _st():
     return Storage(os.path.join(tempfile.mkdtemp(), "aa.db"))
@@ -31,6 +37,61 @@ def test_agent_actions_queue() -> None:
     print("[OK] agent_actions 入队/列待批/取详情/批准")
 
 
+class FakeClient:
+    def __init__(self):
+        self.sent = []
+
+    async def send_markdown(self, uid, content):
+        self.sent.append((uid, content))
+        return {"errcode": 0}
+
+
+class FakeLimiter:
+    async def acquire(self, uid):
+        return None
+
+
+def _ctx(st):
+    onto = OntologyService(st.db); onto.register_packs()
+    from src.config import Config
+    cfg = Config(bot_id="b", bot_secret="s", corpid="", admin_userid="boss", db_path="x",
+                 anthropic_api_key="x")
+    return AgentCtx(config=cfg, storage=st, onto=onto, client=FakeClient(),
+                    limiter=FakeLimiter(), today="2026-06-22")
+
+
+def test_tool_registry_tiers() -> None:
+    assert T.TOOLS["query_objects"].tier == "read"
+    assert T.TOOLS["create_object"].tier == "write_safe"
+    assert T.TOOLS["send_message"].tier == "gated"
+    assert T.TOOLS["delete_object"].tier == "gated"
+    cat = T.tool_catalog()
+    assert "query_objects" in cat and "send_message" in cat
+    print("[OK] 工具分级 + 目录")
+
+
+def test_read_and_write_safe_tools() -> None:
+    st = _st(); ctx = _ctx(st)
+    obs = T.TOOLS["create_object"].fn(ctx, {"type": "Project", "title": "MJKY",
+                                            "props": {"aliases": ["MJKY"]}})
+    assert obs.get("id")
+    obs2 = T.TOOLS["query_objects"].fn(ctx, {"type": "Project"})
+    assert any(o["title"] == "MJKY" for o in obs2)
+    print("[OK] read/write_safe 工具直接执行")
+
+
+def test_send_summary_lists_names() -> None:
+    st = _st(); ctx = _ctx(st)
+    st.upsert_contact("u1", name="张三")
+    st.upsert_contact("u2", name="李四")
+    s = T.TOOLS["send_message"].summarize(ctx, {"recipients": ["u1", "u2"], "message": "请补日报"})
+    assert "张三" in s and "李四" in s and "请补日报" in s
+    print("[OK] 发消息摘要含收件人姓名+文案")
+
+
 if __name__ == "__main__":
     test_agent_actions_queue()
+    test_tool_registry_tiers()
+    test_read_and_write_safe_tools()
+    test_send_summary_lists_names()
     print("\n管理员助手测试通过 [PASS]")
