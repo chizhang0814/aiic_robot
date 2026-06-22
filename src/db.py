@@ -163,6 +163,16 @@ class Database:
                 raise IntegrityError(str(e))
         self._attempt(go)
 
+    def execute_rowcount(self, sql: str, params=()) -> int:
+        """执行写语句并返回受影响行数（用于原子 compare-and-set）。"""
+        def go(cur):
+            self._exec(cur, sql, params)
+            rc = cur.rowcount
+            if not self.is_pg:
+                self._conn.commit()
+            return rc
+        return self._attempt(go)
+
     def insert(self, sql: str, params=()) -> int:
         """sql 需以 `RETURNING id` 结尾；返回新行 id。"""
         def go(cur):
