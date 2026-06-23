@@ -11,6 +11,7 @@ from typing import Optional
 
 from ..db import Database
 from .packs import ALL_PACKS
+from .tree_groups import TREE_GROUPS, ROOT_MODES
 
 
 def _props_load(v) -> dict:
@@ -157,6 +158,44 @@ class OntologyService:
                             result.append({"via": l["type"], "object": obj})
             frontier = nxt
         return result
+
+    # ---------- 树视图（只读） ----------
+    @staticmethod
+    def _dir_cols(direction: str):
+        """返回 (父节点列, 子节点列)。in：父=to_id 子=from_id；out：父=from_id 子=to_id。"""
+        return ("to_id", "from_id") if direction == "in" else ("from_id", "to_id")
+
+    def _child_ids(self, oid: int, link: str, direction: str, exclude=None) -> list[int]:
+        pcol, ccol = self._dir_cols(direction)
+        rows = self.db.query(
+            f"SELECT {ccol} AS cid FROM links WHERE type=? AND {pcol}=? ORDER BY id",
+            (link, oid))
+        ids = [r["cid"] for r in rows]
+        if exclude:
+            xlink, xdir = exclude
+            xcol = self._dir_cols(xdir)[0]   # 「拥有 xlink」的对象落在父列
+            xrows = self.db.query(
+                f"SELECT DISTINCT {xcol} AS xid FROM links WHERE type=?", (xlink,))
+            xset = {r["xid"] for r in xrows}
+            ids = [i for i in ids if i not in xset]
+        return ids
+
+    def _subtitle(self, obj: dict) -> str:
+        p, t = obj.get("props", {}), obj["type"]
+        span = f"{p.get('start_date', '')}~{p.get('end_date', '')}"
+        if t == "Activity":
+            return " · ".join(x for x in (p.get("work_date"), p.get("status")) if x)
+        if t == "Leave":
+            return " ".join(x for x in (span, p.get("period")) if x and x != "~")
+        if t == "Trip":
+            return " ".join(x for x in (span, p.get("location")) if x and x != "~")
+        if t == "Task":
+            return p.get("status") or ""
+        return ""
+
+    def _node(self, obj: dict) -> dict:
+        return {"id": obj["id"], "type": obj["type"],
+                "title": obj.get("title"), "subtitle": self._subtitle(obj)}
 
     # ---------- 内部写（被 Action 调用） ----------
     def _create_object(self, p: dict) -> int:

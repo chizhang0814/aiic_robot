@@ -1,0 +1,70 @@
+"""树视图方法测试（SQLite 断言脚本）。运行：python -m tests.test_ontology_tree"""
+from __future__ import annotations
+
+import os
+import tempfile
+
+from src.ontology.service import OntologyService
+from src.storage import Storage
+
+
+def _seed(onto):
+    """建一个小图：部门→人→项目→任务→活动，外加请假。返回 id 字典。"""
+    def co(t, title, props=None):
+        return onto.apply_action("create_object",
+                                 {"type": t, "title": title, "props": props or {}})["target_ids"][0]
+    def ln(t, a, b):
+        onto.apply_action("add_link", {"type": t, "from_id": a, "to_id": b})
+
+    ids = {}
+    ids["dept"] = co("Department", "智能模式与决策设计室")
+    ids["sub"] = co("Department", "二组")
+    ln("dept_part_of", ids["sub"], ids["dept"])          # 二组 的上级是 dept
+    ids["zhang"] = co("Person", "张三", {"userid": "zs"})
+    ln("member_of", ids["zhang"], ids["dept"])           # 张三 属于 dept
+    ids["proj"] = co("Project", "MJKY")
+    ln("works_on", ids["zhang"], ids["proj"])            # 张三 参与 MJKY
+    ids["task"] = co("Task", "二期整合", {"status": "进行中"})
+    ln("task_part_of", ids["task"], ids["proj"])         # 任务 属于 项目
+    # 3 条挂任务的活动 + 1 条直接活动（关于项目、未挂任务）
+    ids["acts"] = []
+    for d in ("6-16", "6-17", "6-18"):
+        a = co("Activity", f"{d} 整合", {"work_date": d, "status": "done"})
+        ln("activity_about", a, ids["proj"])
+        ln("activity_of_task", a, ids["task"])
+        ids["acts"].append(a)
+    ids["direct"] = co("Activity", "6-19 例会", {"work_date": "6-19"})
+    ln("activity_about", ids["direct"], ids["proj"])     # 关于项目但未挂任务
+    ids["leave"] = co("Leave", "请假", {"start_date": "6-20", "end_date": "6-20", "period": "下午"})
+    ln("leave_of", ids["leave"], ids["zhang"])
+    return ids
+
+
+def test_helpers(onto, ids):
+    # _child_ids: 项目的任务（in 方向）= [task]
+    assert onto._child_ids(ids["proj"], "task_part_of", "in") == [ids["task"]]
+    # _child_ids: 人参与的项目（out 方向）= [proj]
+    assert onto._child_ids(ids["zhang"], "works_on", "out") == [ids["proj"]]
+    # exclude_if_has：项目的「直接活动」排除已挂任务的 → 只剩 direct
+    direct = onto._child_ids(ids["proj"], "activity_about", "in",
+                             exclude=("activity_of_task", "out"))
+    assert direct == [ids["direct"]], direct
+    # _subtitle：Activity 显示日期
+    act = onto.get_object(ids["acts"][0])
+    assert "6-16" in onto._subtitle(act)
+    print("[OK] _child_ids 方向/排除 + _subtitle")
+
+
+def run(url: str | None = None) -> None:
+    url = url or os.path.join(tempfile.mkdtemp(), "tree.db")
+    st = Storage(url)
+    onto = OntologyService(st.db)
+    onto.register_packs()
+    ids = _seed(onto)
+    test_helpers(onto, ids)
+    st.close()
+
+
+if __name__ == "__main__":
+    run()
+    print("\n树视图测试通过 [PASS]")
