@@ -41,8 +41,8 @@ export default function Assistant() {
             <span style={{
               display: 'inline-block', padding: '8px 12px', borderRadius: 10, maxWidth: '80%',
               whiteSpace: 'pre-wrap', textAlign: 'left',
-              background: m.role === 'user' ? '#2563eb' : '#eef2ff',
-              color: m.role === 'user' ? '#fff' : '#1f2937',
+              background: m.role === 'user' ? 'var(--accent)' : 'var(--surface-2)',
+              color: m.role === 'user' ? 'var(--accent-ink)' : 'var(--ink)',
             }}>{m.text}</span>
           </div>
         ))}
@@ -53,7 +53,7 @@ export default function Assistant() {
           <h2>待审批动作</h2>
           {pending.map((p) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10,
-              padding: '8px 0', borderBottom: '1px solid #eef0f3' }}>
+              padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
               <span style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{p.summary}</span>
               <button className="sm" onClick={() => decide(p.id, true)}>批准</button>
               <button className="danger sm" onClick={() => decide(p.id, false)}>驳回</button>

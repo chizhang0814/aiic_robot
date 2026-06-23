@@ -1,8 +1,10 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
-  HashRouter, Routes, Route, NavLink, Navigate, useNavigate,
+  HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation,
 } from 'react-router-dom'
 import { getToken, clearToken } from './api'
+import { getTheme, toggleTheme } from './theme'
+import { reveal } from './anim'
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Contacts from './pages/Contacts.jsx'
@@ -17,13 +19,34 @@ import Ontology from './pages/Ontology.jsx'
 import Proposals from './pages/Proposals.jsx'
 import Audit from './pages/Audit.jsx'
 
+function TopBar({ onLogout }) {
+  const [theme, setTheme] = useState(getTheme())
+  const flip = () => setTheme(toggleTheme())
+  return (
+    <div className="topbar">
+      <div className="spacer" />
+      <button className="iconbtn" onClick={flip}
+        title="切换浅色 / 深色">{theme === 'dark' ? '☀' : '🌙'}</button>
+      <button className="ghost sm" onClick={onLogout}>退出</button>
+    </div>
+  )
+}
+
+// 路由内容容器：每次换页轻进场
+function Page({ children }) {
+  const ref = useRef(null)
+  const loc = useLocation()
+  useEffect(() => { reveal(ref.current) }, [loc.pathname])
+  return <div className="page" ref={ref}>{children}</div>
+}
+
 function Shell() {
   const nav = useNavigate()
   const logout = () => { clearToken(); nav('/login') }
   return (
     <div className="layout">
       <div className="sidebar">
-        <div className="brand">🤖 机器人后台</div>
+        <div className="brand"><span className="brandmark" /> AIIC</div>
         <NavLink to="/" end>仪表盘</NavLink>
         <NavLink to="/send">即时群发</NavLink>
         <NavLink to="/jobs">定时任务</NavLink>
@@ -37,24 +60,26 @@ function Shell() {
         <NavLink to="/audit">审计</NavLink>
         <NavLink to="/analysis">分析</NavLink>
         <div className="spacer" />
-        <div className="logout" onClick={logout}>退出登录</div>
       </div>
       <div className="main">
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/send" element={<SendNow />} />
-          <Route path="/jobs" element={<Jobs />} />
-          <Route path="/contacts" element={<Contacts />} />
-          <Route path="/campaigns" element={<Campaigns />} />
-          <Route path="/messages" element={<Messages />} />
-          <Route path="/assistant" element={<Assistant />} />
-          <Route path="/calendar" element={<Calendar />} />
-          <Route path="/ontology" element={<Ontology />} />
-          <Route path="/proposals" element={<Proposals />} />
-          <Route path="/audit" element={<Audit />} />
-          <Route path="/analysis" element={<Analysis />} />
-          <Route path="*" element={<Navigate to="/" />} />
-        </Routes>
+        <TopBar onLogout={logout} />
+        <Page>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/send" element={<SendNow />} />
+            <Route path="/jobs" element={<Jobs />} />
+            <Route path="/contacts" element={<Contacts />} />
+            <Route path="/campaigns" element={<Campaigns />} />
+            <Route path="/messages" element={<Messages />} />
+            <Route path="/assistant" element={<Assistant />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/ontology" element={<Ontology />} />
+            <Route path="/proposals" element={<Proposals />} />
+            <Route path="/audit" element={<Audit />} />
+            <Route path="/analysis" element={<Analysis />} />
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </Page>
       </div>
     </div>
   )

@@ -36,8 +36,8 @@ export default function RecipientPicker({ value, onChange, label = '接收人' }
         <option value="pick">按部门 / 成员挑选</option>
       </select>
       {!isAll && (
-        <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: '10px 14px',
-          marginTop: 8, maxHeight: 280, overflow: 'auto', background: '#fafbfc' }}>
+        <div style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '10px 14px',
+          marginTop: 8, maxHeight: 280, overflow: 'auto', background: 'var(--surface-2)' }}>
           {Object.entries(groups).map(([dept, members]) => {
             const allOn = members.every((m) => ids.includes(m.userid))
             const someOn = members.some((m) => ids.includes(m.userid))
