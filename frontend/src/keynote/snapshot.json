@@ -7,7 +7,10 @@
   "jobs": 0,
   "contacts": 10,
   "online": true,
-  "downtime": []
+  "downtime": [],
+  "objects": 54,
+  "links": 70,
+  "activities": 26
  },
  "tree": {
   "root": "project",
