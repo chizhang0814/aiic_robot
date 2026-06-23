@@ -1,7 +1,7 @@
 /* ============ 设计令牌（Anthropic 风格，明/暗） ============ */
 :root {
   --bg:#F0EEE6; --surface:#FAF9F5; --surface-2:#EDE9DD; --sidebar:#FAF9F5;
-  --ink:#191917; --ink-2:#6B675F; --ink-3:#A39E92; --line:#E2DECF;
+  --ink:#191917; --ink-2:#6B675F; --ink-3:#847F71; --line:#E2DECF;
   --accent:#CC785C; --accent-strong:#B05730; --accent-ink:#FFFFFF;
   --ok:#166534; --ok-bg:#DCEFDD; --bad:#991B1B; --bad-bg:#F6DBD7;
   --warn:#854D0E; --warn-bg:#F3E6C8;
@@ -11,7 +11,7 @@
 }
 :root[data-theme="dark"] {
   --bg:#201E1A; --surface:#2A2723; --surface-2:#34302A; --sidebar:#1A1916;
-  --ink:#ECE7DC; --ink-2:#A39C8C; --ink-3:#7E7869; --line:#38342E;
+  --ink:#ECE7DC; --ink-2:#A39C8C; --ink-3:#948E80; --line:#38342E;
   --accent:#CC785C; --accent-strong:#E0926F; --accent-ink:#FFFFFF;
   --ok:#7FBE8A; --ok-bg:#243528; --bad:#E0998E; --bad-bg:#3A2622;
   --warn:#D9B36B; --warn-bg:#352B1C;
@@ -85,7 +85,7 @@ textarea { min-height:80px; resize:vertical; }
 
 button {
   background:var(--accent); color:var(--accent-ink); border:none; padding:9px 16px;
-  border-radius:var(--radius-sm); font-size:14px; cursor:pointer; font-family:inherit;
+  border-radius:var(--radius-sm); font-size:14px; font-weight:600; cursor:pointer; font-family:inherit;
 }
 button:hover { filter:brightness(.95); }
 button.ghost { background:var(--surface-2); color:var(--ink); }
