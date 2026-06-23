@@ -227,6 +227,21 @@ class OntologyService:
                            "count": len(ids), "items": items, "has_more": len(ids) > cap})
         return {"groups": groups}
 
+    def child_page(self, oid: int, link: str, direction: str,
+                   offset: int = 0, limit: int = 20) -> dict:
+        obj = self.get_object(oid)
+        if not obj:
+            raise ValueError(f"对象 {oid} 不存在")
+        exclude = None
+        for grp in TREE_GROUPS.get(obj["type"], []):   # 复用同组的排除规则
+            if grp[1] == link and grp[2] == direction:
+                exclude = grp[3].get("exclude_if_has") if len(grp) > 3 else None
+                break
+        ids = self._child_ids(oid, link, direction, exclude)
+        items = [self._node(self.get_object(i)) for i in ids[offset:offset + limit]]
+        return {"items": items, "count": len(ids),
+                "has_more": offset + limit < len(ids)}
+
     # ---------- 内部写（被 Action 调用） ----------
     def _create_object(self, p: dict) -> int:
         now = time.time()

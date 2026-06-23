@@ -97,6 +97,16 @@ def test_child_groups(onto, ids):
     print("[OK] child_groups 分组/计数/封顶/排除/叶子")
 
 
+def test_child_page(onto, ids):
+    pg = onto.child_page(ids["task"], "activity_of_task", "in", offset=1, limit=1)
+    assert pg["count"] == 3 and len(pg["items"]) == 1 and pg["has_more"] is True
+    last = onto.child_page(ids["task"], "activity_of_task", "in", offset=2, limit=5)
+    assert len(last["items"]) == 1 and last["has_more"] is False
+    d = onto.child_page(ids["proj"], "activity_about", "in", offset=0, limit=10)
+    assert d["count"] == 1 and d["items"][0]["id"] == ids["direct"]
+    print("[OK] child_page 分页 + 排除一致")
+
+
 def run(url: str | None = None) -> None:
     url = url or os.path.join(tempfile.mkdtemp(), "tree.db")
     st = Storage(url)
@@ -106,6 +116,7 @@ def run(url: str | None = None) -> None:
     test_helpers(onto, ids)
     test_roots(onto, ids)
     test_child_groups(onto, ids)
+    test_child_page(onto, ids)
     st.close()
 
 
