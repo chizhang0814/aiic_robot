@@ -18,6 +18,8 @@ class Config:
     bot_secret: str
     corpid: str
     admin_userid: str
+    admin_userids: set[str]      # 可触发 admin agent 的全部 userid（含 admin_userid）
+    keynote_demo_token: str      # keynote 只读旁路 token（空=旁路关闭）
     db_path: str
     database_url: str = ""   # 设了就用 Postgres（postgres://…），否则用 db_path 的 SQLite
     # 通讯录同步（管理后台「通讯录同步」的 Secret 或带通讯录权限的自建应用 Secret）
@@ -70,6 +72,9 @@ def load_config() -> Config:
         bot_secret=os.environ["WECOM_BOT_SECRET"],
         corpid=os.getenv("WECOM_CORPID", ""),
         admin_userid=os.getenv("ADMIN_USERID", ""),
+        admin_userids={u.strip() for u in os.getenv(
+            "ADMIN_USERIDS", os.getenv("ADMIN_USERID", "")).split(",") if u.strip()},
+        keynote_demo_token=os.getenv("KEYNOTE_DEMO_TOKEN", ""),
         database_url=os.getenv("DATABASE_URL", ""),
         contacts_secret=os.getenv("WECOM_CONTACTS_SECRET", ""),
         db_path=os.getenv("DB_PATH", "data/robot.db"),
