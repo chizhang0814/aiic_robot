@@ -32,10 +32,13 @@ export default function Keynote() {
 
   const go = (i) => {
     const n = Math.max(0, Math.min(ACTS.length - 1, i))
-    wrapRef.current.querySelectorAll('.kact')[n].scrollIntoView({ behavior: 'smooth' })
+    wrapRef.current?.querySelectorAll('.kact')[n]?.scrollIntoView({ behavior: 'smooth' })
   }
   useEffect(() => {
     const onKey = (e) => {
+      const el = document.activeElement
+      const tag = (el && el.tagName) || ''
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (el && el.isContentEditable)) return
       if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); go(cur + 1) }
       else if (e.key === 'ArrowUp') { e.preventDefault(); go(cur - 1) }
       else if (e.key === 'Escape') { location.hash = '#/' }
