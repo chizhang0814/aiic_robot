@@ -64,8 +64,10 @@ function Node({ id, type, title, subtitle, badges, hasChildren, depth, onPick })
     if (!expandable) return
     const nx = !open; setOpen(nx)
     if (nx && groups === null) {
-      const r = await fetcher(`/api/ontology/objects/${id}/children?cap=5`)
-      setGroups(r.groups)
+      try {
+        const r = await fetcher(`/api/ontology/objects/${id}/children?cap=5`)
+        setGroups(r.groups)
+      } catch { setGroups([]) }
     }
   }
 
@@ -108,8 +110,10 @@ function Group({ parent, grp, depth, onPick }) {
   const showMore = async () => {
     const p = new URLSearchParams({ group: grp.link, direction: grp.direction,
       offset: String(items.length), limit: '20' })
-    const r = await fetcher(`/api/ontology/objects/${parent}/children?` + p.toString())
-    setItems([...items, ...r.items]); setMore(r.has_more)
+    try {
+      const r = await fetcher(`/api/ontology/objects/${parent}/children?` + p.toString())
+      setItems([...items, ...r.items]); setMore(r.has_more)
+    } catch { setMore(false) }
   }
   if (count === 0) return null
 
@@ -136,8 +140,8 @@ function Detail({ oid, onClose, onChanged }) {
   const [d, setD] = useState(null)
   const ref = useRef(null)
   const fetcher = React.useContext(FetcherCtx)
-  const reload = () => fetcher('/api/ontology/objects/' + oid).then(setD)
-  useEffect(() => { reload() }, [oid])
+  const reload = () => fetcher('/api/ontology/objects/' + oid).then(setD).catch(() => {})
+  useEffect(() => { reload() }, [oid, fetcher])
   // 详情加载后滑入
   useGSAP(() => {
     if (d && !prefersReduced())
@@ -180,8 +184,8 @@ export default function OntologyTree({ modes, fetcher }) {
   const [nodes, setNodes] = useState([])
   const [pick, setPick] = useState(null)
 
-  const load = () => (fetcher || api)('/api/ontology/tree?root=' + root).then((r) => setNodes(r.nodes))
-  useEffect(() => { load(); setPick(null) }, [root])
+  const load = () => (fetcher || api)('/api/ontology/tree?root=' + root).then((r) => setNodes(r.nodes)).catch(() => setNodes([]))
+  useEffect(() => { load(); setPick(null) }, [root, fetcher])
 
   return (
     <FetcherCtx.Provider value={fetcher || api}>

@@ -24,11 +24,11 @@ export function countUp(el, to) {
 
 // 幕进场：滚动到该幕时，子元素 stagger 淡入上移（reduced-motion 直接到位）
 export function actReveal(sectionEl) {
-  if (!sectionEl) return
+  if (!sectionEl) return undefined
   const items = sectionEl.querySelectorAll('[data-reveal]')
-  if (reducedMotion()) { gsap.set(items, { opacity: 1, y: 0 }); return }
+  if (reducedMotion()) { gsap.set(items, { opacity: 1, y: 0 }); return undefined }
   gsap.set(items, { opacity: 0, y: 16 })
-  ScrollTrigger.create({
+  return ScrollTrigger.create({
     trigger: sectionEl, start: 'top 70%',
     onEnter: () => gsap.to(items, { opacity: 1, y: 0, duration: 0.5,
       stagger: 0.08, ease: 'power2.out' }),
