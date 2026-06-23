@@ -80,6 +80,11 @@ class AssistantIn(BaseModel):
     history: list = []
 
 
+def _demo_ok(configured: str, presented) -> bool:
+    """配置了非空 token 且请求头与之相等 → 放行只读 demo。"""
+    return bool(configured) and presented == configured
+
+
 def create_app(bridge: Bridge) -> FastAPI:
     app = FastAPI(title="aiic_robot 管理后台")
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
@@ -97,6 +102,14 @@ def create_app(bridge: Bridge) -> FastAPI:
         return u
 
     auth = Depends(require_user)
+
+    def require_user_or_demo(authorization: str = Header(None),
+                             x_demo_token: str = Header(None)) -> str:
+        if _demo_ok(bridge.config.keynote_demo_token, x_demo_token):
+            return "demo"
+        return require_user(authorization)
+
+    auth_demo = Depends(require_user_or_demo)
 
     # ---------- 管理员助手 agent ----------
     def _agent_ctx() -> AgentCtx:
@@ -131,7 +144,7 @@ def create_app(bridge: Bridge) -> FastAPI:
 
     # ---------- 仪表盘 ----------
     @app.get("/api/dashboard")
-    def dashboard(user: str = auth):
+    def dashboard(user: str = auth_demo):
         n = lambda q: st.db.one(q)["c"]  # noqa: E731
         return {
             "contacts": n("SELECT COUNT(*) c FROM contacts"),
@@ -339,7 +352,7 @@ def create_app(bridge: Bridge) -> FastAPI:
         return onto.query_objects(type=type, q=q)
 
     @app.get("/api/ontology/objects/{oid}")
-    def onto_object(oid: int, user: str = auth):
+    def onto_object(oid: int, user: str = auth_demo):
         obj = onto.get_object(oid)
         if not obj:
             raise HTTPException(404, "对象不存在")
@@ -351,7 +364,7 @@ def create_app(bridge: Bridge) -> FastAPI:
         return onto.traverse(oid, link_type, direction, min(depth, 4))
 
     @app.get("/api/ontology/tree")
-    def onto_tree(root: str = "project", user: str = auth):
+    def onto_tree(root: str = "project", user: str = auth_demo):
         try:
             return onto.tree_roots(root)
         except ValueError as e:
@@ -360,7 +373,7 @@ def create_app(bridge: Bridge) -> FastAPI:
     @app.get("/api/ontology/objects/{oid}/children")
     def onto_children(oid: int, cap: int = 5, group: str | None = None,
                       direction: str = "in", offset: int = 0, limit: int = 20,
-                      user: str = auth):
+                      user: str = auth_demo):
         try:
             if group:
                 return onto.child_page(oid, group, direction, offset, limit)
