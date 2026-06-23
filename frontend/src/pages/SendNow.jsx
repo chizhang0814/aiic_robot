@@ -66,7 +66,7 @@ export default function SendNow() {
           placeholder="## 通知\n请填写今日日报，直接回复本消息即可。" />
         <RecipientPicker value={recipients} onChange={setRecipients} />
 
-        <div style={{ marginTop: 14, borderTop: '1px solid #eef0f3', paddingTop: 12 }}>
+        <div style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', fontWeight: 600 }}>
             <input type="checkbox" style={{ width: 'auto', marginRight: 6 }}
               checked={anaOn} onChange={(e) => setAnaOn(e.target.checked)} />
@@ -93,7 +93,7 @@ export default function SendNow() {
         </div>
 
         {err && <div className="err">{err}</div>}
-        {msg && <div style={{ color: '#166534', marginTop: 10 }}>{msg}</div>}
+        {msg && <div style={{ color: 'var(--ok)', marginTop: 10 }}>{msg}</div>}
         <div style={{ marginTop: 14 }}><button onClick={send}>立即发送</button></div>
         <div className="muted" style={{ marginTop: 10 }}>
           注意限频：单会话 30 条/分钟。大名单会自动节流。

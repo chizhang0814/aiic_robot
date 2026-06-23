@@ -235,7 +235,7 @@ export default function Analysis() {
             状态 {viewing.status} · {viewing.provider}/{viewing.model} · 输入 {viewing.msg_count ?? '—'} 条
           </div>
           {sendOpen && (
-            <div style={{ border: '1px solid #e5e7eb', borderRadius: 8,
+            <div style={{ border: '1px solid var(--line)', borderRadius: 8,
               padding: '10px 14px', marginBottom: 12 }}>
               <RecipientPicker value={sendTo} onChange={setSendTo} />
               <div style={{ marginTop: 10 }}>

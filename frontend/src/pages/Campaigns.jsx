@@ -63,9 +63,9 @@ export default function Campaigns() {
             共 {detail.stats.reply_count} 条
           </div>
           {detail.failed && detail.failed.length > 0 && (
-            <div style={{ background: '#fef2f2', border: '1px solid #fecaca',
+            <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--bad)',
               borderRadius: 8, padding: '10px 14px', marginBottom: 12 }}>
-              <b style={{ color: '#b91c1c' }}>⚠️ {detail.failed.length} 人未送达：</b>{' '}
+              <b style={{ color: 'var(--bad)' }}>⚠️ {detail.failed.length} 人未送达：</b>{' '}
               {detail.failed.map((u) => names[u] || u).join('、')}
               <button className="sm" style={{ marginLeft: 12 }}
                 onClick={async () => {
