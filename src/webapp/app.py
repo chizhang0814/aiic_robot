@@ -1,6 +1,7 @@
 """FastAPI 管理后台 JSON API。create_app(bridge) 返回挂好路由的 app。"""
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import time
@@ -80,9 +81,9 @@ class AssistantIn(BaseModel):
     history: list = []
 
 
-def _demo_ok(configured: str, presented) -> bool:
-    """配置了非空 token 且请求头与之相等 → 放行只读 demo。"""
-    return bool(configured) and presented == configured
+def _demo_ok(configured: str, presented: str | None) -> bool:
+    """配置了非空 token 且请求头与之常量时间相等 → 放行只读 demo。"""
+    return bool(configured) and presented is not None and hmac.compare_digest(presented, configured)
 
 
 def create_app(bridge: Bridge) -> FastAPI:
