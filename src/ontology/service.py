@@ -174,6 +174,8 @@ class OntologyService:
         if exclude:
             xlink, xdir = exclude
             xcol = self._dir_cols(xdir)[0]   # 「拥有 xlink」的对象落在父列
+            # 全局作用域有意为之：只要子对象在任意处有此 link 即排除（如「直接活动」=未挂任何任务），
+            # 不限于本子树。
             xrows = self.db.query(
                 f"SELECT DISTINCT {xcol} AS xid FROM links WHERE type=?", (xlink,))
             xset = {r["xid"] for r in xrows}
@@ -222,7 +224,7 @@ class OntologyService:
             label, link, direction = grp[0], grp[1], grp[2]
             exclude = grp[3].get("exclude_if_has") if len(grp) > 3 else None
             ids = self._child_ids(oid, link, direction, exclude)
-            items = [self._node(self.get_object(i)) for i in ids[:cap]]
+            items = [self._node(o) for i in ids[:cap] if (o := self.get_object(i)) is not None]
             groups.append({"label": label, "link": link, "direction": direction,
                            "count": len(ids), "items": items, "has_more": len(ids) > cap})
         return {"groups": groups}
@@ -238,7 +240,7 @@ class OntologyService:
                 exclude = grp[3].get("exclude_if_has") if len(grp) > 3 else None
                 break
         ids = self._child_ids(oid, link, direction, exclude)
-        items = [self._node(self.get_object(i)) for i in ids[offset:offset + limit]]
+        items = [self._node(o) for i in ids[offset:offset + limit] if (o := self.get_object(i)) is not None]
         return {"items": items, "count": len(ids),
                 "has_more": offset + limit < len(ids)}
 
