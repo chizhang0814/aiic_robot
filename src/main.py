@@ -53,9 +53,10 @@ def build_status_handler(storage: Storage):
     return on_status
 
 
-def _is_admin_command(body: dict, admin_userid: str) -> bool:
+def _is_admin_command(body: dict, admin_userids: set[str]) -> bool:
     """管理员单聊消息 → 走 admin_agent（而非员工 ingest）。"""
-    return bool(admin_userid) and body.get("from", {}).get("userid") == admin_userid \
+    uid = body.get("from", {}).get("userid")
+    return bool(uid) and uid in admin_userids \
         and body.get("chattype", "single") != "group"
 
 
@@ -79,7 +80,7 @@ def build_reply_handler(storage: Storage, config: Config, onto: OntologyService,
             asyncio.create_task(download_media(config, storage, body))
         # 知识库抽取：单聊文本/语音(已转写)即抽取成 Ontology 对象/关系；可选对话式回复
         if is_new and content and body.get("chattype", "single") != "group":
-            if _is_admin_command(body, config.admin_userid):
+            if _is_admin_command(body, config.admin_userids):
                 asyncio.create_task(_admin_turn(config, storage, onto, client, body, content))
             else:
                 asyncio.create_task(_ingest_then_reply(config, storage, onto, client, body))
