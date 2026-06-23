@@ -1,4 +1,752 @@
 {
-  "dashboard": { "campaigns": 0, "replies": 0, "media": 0, "analyses": 0, "jobs": 0, "contacts": 9, "online": true, "downtime": [] },
-  "tree": { "root": "project", "nodes": [] }
+ "dashboard": {
+  "campaigns": 0,
+  "replies": 0,
+  "media": 0,
+  "analyses": 0,
+  "jobs": 0,
+  "contacts": 10,
+  "online": true,
+  "downtime": []
+ },
+ "tree": {
+  "root": "project",
+  "nodes": [
+   {
+    "id": 46,
+    "type": "Project",
+    "title": "ce-25A",
+    "subtitle": "",
+    "has_children": true,
+    "badges": [
+     {
+      "label": "任务",
+      "n": 0
+     },
+     {
+      "label": "活动",
+      "n": 1
+     },
+     {
+      "label": "人",
+      "n": 0
+     }
+    ]
+   },
+   {
+    "id": 34,
+    "type": "Project",
+    "title": "稳定支持二期",
+    "subtitle": "",
+    "has_children": true,
+    "badges": [
+     {
+      "label": "任务",
+      "n": 4
+     },
+     {
+      "label": "活动",
+      "n": 8
+     },
+     {
+      "label": "人",
+      "n": 2
+     }
+    ]
+   },
+   {
+    "id": 30,
+    "type": "Project",
+    "title": "全面AI",
+    "subtitle": "",
+    "has_children": true,
+    "badges": [
+     {
+      "label": "任务",
+      "n": 1
+     },
+     {
+      "label": "活动",
+      "n": 1
+     },
+     {
+      "label": "人",
+      "n": 0
+     }
+    ]
+   },
+   {
+    "id": 28,
+    "type": "Project",
+    "title": "生成式设计",
+    "subtitle": "",
+    "has_children": true,
+    "badges": [
+     {
+      "label": "任务",
+      "n": 0
+     },
+     {
+      "label": "活动",
+      "n": 1
+     },
+     {
+      "label": "人",
+      "n": 0
+     }
+    ]
+   },
+   {
+    "id": 25,
+    "type": "Project",
+    "title": "五座飞机",
+    "subtitle": "",
+    "has_children": true,
+    "badges": [
+     {
+      "label": "任务",
+      "n": 1
+     },
+     {
+      "label": "活动",
+      "n": 1
+     },
+     {
+      "label": "人",
+      "n": 0
+     }
+    ]
+   },
+   {
+    "id": 20,
+    "type": "Project",
+    "title": "国重实验室",
+    "subtitle": "",
+    "has_children": true,
+    "badges": [
+     {
+      "label": "任务",
+      "n": 0
+     },
+     {
+      "label": "活动",
+      "n": 1
+     },
+     {
+      "label": "人",
+      "n": 0
+     }
+    ]
+   },
+   {
+    "id": 18,
+    "type": "Project",
+    "title": "民航智能飞行重点实验室",
+    "subtitle": "",
+    "has_children": true,
+    "badges": [
+     {
+      "label": "任务",
+      "n": 0
+     },
+     {
+      "label": "活动",
+      "n": 1
+     },
+     {
+      "label": "人",
+      "n": 0
+     }
+    ]
+   }
+  ]
+ },
+ "children:34": {
+  "groups": [
+   {
+    "label": "任务",
+    "link": "task_part_of",
+    "direction": "in",
+    "count": 4,
+    "items": [
+     {
+      "id": 35,
+      "type": "Task",
+      "title": "准备汇报ppt",
+      "subtitle": "doing",
+      "has_children": true
+     },
+     {
+      "id": 37,
+      "type": "Task",
+      "title": "轨迹算法设计报告撰写",
+      "subtitle": "doing",
+      "has_children": true
+     },
+     {
+      "id": 39,
+      "type": "Task",
+      "title": "验收申请会材料准备",
+      "subtitle": "doing",
+      "has_children": true
+     },
+     {
+      "id": 41,
+      "type": "Task",
+      "title": "参加算法进展汇报会",
+      "subtitle": "done",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   },
+   {
+    "label": "参与人",
+    "link": "works_on",
+    "direction": "in",
+    "count": 2,
+    "items": [
+     {
+      "id": 10,
+      "type": "Person",
+      "title": "冯帅",
+      "subtitle": "",
+      "has_children": true
+     },
+     {
+      "id": 50,
+      "type": "Person",
+      "title": "张弛",
+      "subtitle": "",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   },
+   {
+    "label": "直接活动",
+    "link": "activity_about",
+    "direction": "in",
+    "count": 1,
+    "items": [
+     {
+      "id": 54,
+      "type": "Activity",
+      "title": "2026-06-17 验收受阻",
+      "subtitle": "2026-06-17 · blocked",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   }
+  ]
+ },
+ "object:34": {
+  "object": {
+   "id": 34,
+   "type": "Project",
+   "title": "稳定支持二期",
+   "props": {
+    "aliases": [
+     "稳定支持二期"
+    ],
+    "confirmed": true
+   },
+   "status": null,
+   "confidence": null,
+   "source": null,
+   "created_by": "system",
+   "created_at": 1781762505.8547702,
+   "updated_at": 1781766787.0600796
+  },
+  "neighbors": {
+   "out": [],
+   "in": [
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 36,
+      "type": "Activity",
+      "title": "准备明日汇报ppt",
+      "props": {
+       "text": "准备明日汇报ppt",
+       "status": "doing",
+       "category": "tech",
+       "work_date": "2026-06-18",
+       "attribution": "inferred",
+       "blocker_text": null,
+       "source_msgid": "502bdfc7ee021f267df9994adb0283b2"
+      },
+      "status": null,
+      "confidence": 0.9,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781762506.0296688,
+      "updated_at": 1781762506.0296688
+     }
+    },
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 38,
+      "type": "Activity",
+      "title": "撰写轨迹算法设计报告",
+      "props": {
+       "text": "撰写轨迹算法设计报告",
+       "status": "doing",
+       "category": "tech",
+       "work_date": "2026-06-18",
+       "attribution": "inferred",
+       "blocker_text": null,
+       "source_msgid": "502bdfc7ee021f267df9994adb0283b2"
+      },
+      "status": null,
+      "confidence": 0.9,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781762506.0851145,
+      "updated_at": 1781762506.0851145
+     }
+    },
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 40,
+      "type": "Activity",
+      "title": "准备验收申请会材料",
+      "props": {
+       "text": "准备验收申请会材料",
+       "status": "doing",
+       "category": "tech",
+       "work_date": "2026-06-18",
+       "attribution": "inferred",
+       "blocker_text": null,
+       "source_msgid": "502bdfc7ee021f267df9994adb0283b2"
+      },
+      "status": null,
+      "confidence": 0.9,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781762506.1623106,
+      "updated_at": 1781762506.1623106
+     }
+    },
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 42,
+      "type": "Activity",
+      "title": "听取算法进展汇报",
+      "props": {
+       "text": "听取算法进展汇报",
+       "status": "done",
+       "category": "admin",
+       "work_date": "2026-06-18",
+       "attribution": "inferred",
+       "blocker_text": null,
+       "source_msgid": "4e79f557904ec2a6d5d8c68a80b99030"
+      },
+      "status": null,
+      "confidence": 0.9,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781764213.667785,
+      "updated_at": 1781764213.667785
+     }
+    },
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 51,
+      "type": "Activity",
+      "title": "2026-06-15 整合机场地图表",
+      "props": {
+       "work_date": "2026-06-15",
+       "status": "done",
+       "text": "整合机场地图表",
+       "demo": true
+      },
+      "status": null,
+      "confidence": null,
+      "source": "demo",
+      "created_by": "system",
+      "created_at": 1782241455.68445,
+      "updated_at": 1782241455.68445
+     }
+    },
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 52,
+      "type": "Activity",
+      "title": "2026-06-16 表结构联调",
+      "props": {
+       "work_date": "2026-06-16",
+       "status": "done",
+       "text": "表结构联调",
+       "demo": true
+      },
+      "status": null,
+      "confidence": null,
+      "source": "demo",
+      "created_by": "system",
+      "created_at": 1782241455.7437468,
+      "updated_at": 1782241455.7437468
+     }
+    },
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 53,
+      "type": "Activity",
+      "title": "2026-06-17 导入测试数据",
+      "props": {
+       "work_date": "2026-06-17",
+       "status": "done",
+       "text": "导入测试数据",
+       "demo": true
+      },
+      "status": null,
+      "confidence": null,
+      "source": "demo",
+      "created_by": "system",
+      "created_at": 1782241455.8019168,
+      "updated_at": 1782241455.8019168
+     }
+    },
+    {
+     "link": "activity_about",
+     "object": {
+      "id": 54,
+      "type": "Activity",
+      "title": "2026-06-17 验收受阻",
+      "props": {
+       "work_date": "2026-06-17",
+       "status": "blocked",
+       "demo": true
+      },
+      "status": null,
+      "confidence": null,
+      "source": "demo",
+      "created_by": "system",
+      "created_at": 1782241455.8670409,
+      "updated_at": 1782241455.8670409
+     }
+    },
+    {
+     "link": "task_part_of",
+     "object": {
+      "id": 35,
+      "type": "Task",
+      "title": "准备汇报ppt",
+      "props": {
+       "status": "doing",
+       "last_on": "2026-06-18",
+       "started_on": "2026-06-18"
+      },
+      "status": null,
+      "confidence": null,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781762506.0044458,
+      "updated_at": 1781762506.0044458
+     }
+    },
+    {
+     "link": "task_part_of",
+     "object": {
+      "id": 37,
+      "type": "Task",
+      "title": "轨迹算法设计报告撰写",
+      "props": {
+       "status": "doing",
+       "last_on": "2026-06-18",
+       "started_on": "2026-06-18"
+      },
+      "status": null,
+      "confidence": null,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781762506.0666792,
+      "updated_at": 1781762506.0666792
+     }
+    },
+    {
+     "link": "task_part_of",
+     "object": {
+      "id": 39,
+      "type": "Task",
+      "title": "验收申请会材料准备",
+      "props": {
+       "status": "doing",
+       "last_on": "2026-06-18",
+       "started_on": "2026-06-18"
+      },
+      "status": null,
+      "confidence": null,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781762506.1401548,
+      "updated_at": 1781762506.1401548
+     }
+    },
+    {
+     "link": "task_part_of",
+     "object": {
+      "id": 41,
+      "type": "Task",
+      "title": "参加算法进展汇报会",
+      "props": {
+       "status": "done",
+       "last_on": "2026-06-18",
+       "started_on": "2026-06-18"
+      },
+      "status": null,
+      "confidence": null,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781764211.9083498,
+      "updated_at": 1781764211.9083498
+     }
+    },
+    {
+     "link": "works_on",
+     "object": {
+      "id": 10,
+      "type": "Person",
+      "title": "冯帅",
+      "props": {
+       "name": "冯帅",
+       "active": true,
+       "userid": "larry",
+       "aliases": [
+        "larry",
+        "冯帅"
+       ]
+      },
+      "status": null,
+      "confidence": null,
+      "source": null,
+      "created_by": "system",
+      "created_at": 1781158501.5746326,
+      "updated_at": 1781159045.7448575
+     }
+    },
+    {
+     "link": "works_on",
+     "object": {
+      "id": 50,
+      "type": "Person",
+      "title": "张弛",
+      "props": {
+       "demo": true
+      },
+      "status": null,
+      "confidence": null,
+      "source": "demo",
+      "created_by": "system",
+      "created_at": 1782241455.6503227,
+      "updated_at": 1782241455.6503227
+     }
+    }
+   ]
+  }
+ },
+ "children:35": {
+  "groups": [
+   {
+    "label": "活动",
+    "link": "activity_of_task",
+    "direction": "in",
+    "count": 4,
+    "items": [
+     {
+      "id": 36,
+      "type": "Activity",
+      "title": "准备明日汇报ppt",
+      "subtitle": "2026-06-18 · doing",
+      "has_children": true
+     },
+     {
+      "id": 51,
+      "type": "Activity",
+      "title": "2026-06-15 整合机场地图表",
+      "subtitle": "2026-06-15 · done",
+      "has_children": true
+     },
+     {
+      "id": 52,
+      "type": "Activity",
+      "title": "2026-06-16 表结构联调",
+      "subtitle": "2026-06-16 · done",
+      "has_children": true
+     },
+     {
+      "id": 53,
+      "type": "Activity",
+      "title": "2026-06-17 导入测试数据",
+      "subtitle": "2026-06-17 · done",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   },
+   {
+    "label": "卡点",
+    "link": "blocker_on",
+    "direction": "in",
+    "count": 0,
+    "items": [],
+    "has_more": false
+   },
+   {
+    "label": "所属项目",
+    "link": "task_part_of",
+    "direction": "out",
+    "count": 1,
+    "items": [
+     {
+      "id": 34,
+      "type": "Project",
+      "title": "稳定支持二期",
+      "subtitle": "",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   }
+  ]
+ },
+ "children:37": {
+  "groups": [
+   {
+    "label": "活动",
+    "link": "activity_of_task",
+    "direction": "in",
+    "count": 1,
+    "items": [
+     {
+      "id": 38,
+      "type": "Activity",
+      "title": "撰写轨迹算法设计报告",
+      "subtitle": "2026-06-18 · doing",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   },
+   {
+    "label": "卡点",
+    "link": "blocker_on",
+    "direction": "in",
+    "count": 0,
+    "items": [],
+    "has_more": false
+   },
+   {
+    "label": "所属项目",
+    "link": "task_part_of",
+    "direction": "out",
+    "count": 1,
+    "items": [
+     {
+      "id": 34,
+      "type": "Project",
+      "title": "稳定支持二期",
+      "subtitle": "",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   }
+  ]
+ },
+ "children:39": {
+  "groups": [
+   {
+    "label": "活动",
+    "link": "activity_of_task",
+    "direction": "in",
+    "count": 1,
+    "items": [
+     {
+      "id": 40,
+      "type": "Activity",
+      "title": "准备验收申请会材料",
+      "subtitle": "2026-06-18 · doing",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   },
+   {
+    "label": "卡点",
+    "link": "blocker_on",
+    "direction": "in",
+    "count": 0,
+    "items": [],
+    "has_more": false
+   },
+   {
+    "label": "所属项目",
+    "link": "task_part_of",
+    "direction": "out",
+    "count": 1,
+    "items": [
+     {
+      "id": 34,
+      "type": "Project",
+      "title": "稳定支持二期",
+      "subtitle": "",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   }
+  ]
+ },
+ "children:41": {
+  "groups": [
+   {
+    "label": "活动",
+    "link": "activity_of_task",
+    "direction": "in",
+    "count": 1,
+    "items": [
+     {
+      "id": 42,
+      "type": "Activity",
+      "title": "听取算法进展汇报",
+      "subtitle": "2026-06-18 · done",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   },
+   {
+    "label": "卡点",
+    "link": "blocker_on",
+    "direction": "in",
+    "count": 0,
+    "items": [],
+    "has_more": false
+   },
+   {
+    "label": "所属项目",
+    "link": "task_part_of",
+    "direction": "out",
+    "count": 1,
+    "items": [
+     {
+      "id": 34,
+      "type": "Project",
+      "title": "稳定支持二期",
+      "subtitle": "",
+      "has_children": true
+     }
+    ],
+    "has_more": false
+   }
+  ]
+ }
 }
