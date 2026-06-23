@@ -18,6 +18,7 @@ import Analysis from './pages/Analysis.jsx'
 import Ontology from './pages/Ontology.jsx'
 import Proposals from './pages/Proposals.jsx'
 import Audit from './pages/Audit.jsx'
+import Keynote from './pages/Keynote.jsx'
 
 function TopBar({ onLogout }) {
   const [theme, setTheme] = useState(getTheme())
@@ -94,6 +95,7 @@ export default function App() {
     <HashRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/keynote" element={getToken() ? <Keynote /> : <Navigate to="/login" />} />
         <Route path="/*" element={<Guard />} />
       </Routes>
     </HashRouter>
