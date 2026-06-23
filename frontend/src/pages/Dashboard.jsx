@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { api, fmtTime } from '../api'
+import { countUp } from '../anim'
 
 const CARDS = [
   ['campaigns', '群发活动'], ['replies', '收到回复'], ['media', '媒体文件'],
@@ -9,9 +10,13 @@ const CARDS = [
 export default function Dashboard() {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
+  const numRefs = useRef({})
   useEffect(() => {
     api('/api/dashboard').then(setD).catch((e) => setErr(e.message))
   }, [])
+  useEffect(() => {
+    if (d) CARDS.forEach(([k]) => countUp(numRefs.current[k], Number(d[k]) || 0))
+  }, [d])
   if (err) return <div className="err">{err}</div>
   if (!d) return <div className="muted">加载中…</div>
   return (
@@ -39,7 +44,7 @@ export default function Dashboard() {
       <div className="cards">
         {CARDS.map(([k, label]) => (
           <div className="card" key={k}>
-            <div className="num">{d[k]}</div>
+            <div className="num" ref={(el) => { numRefs.current[k] = el }}>{d[k]}</div>
             <div className="label">{label}</div>
           </div>
         ))}
