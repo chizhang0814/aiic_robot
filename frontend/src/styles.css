@@ -71,3 +71,22 @@ button.sm { padding: 5px 10px; font-size: 12px; }
   box-shadow: 0 10px 30px rgba(0,0,0,.1); }
 .login-box h1 { font-size: 18px; margin: 0 0 18px; text-align: center; }
 .login-box button { width: 100%; margin-top: 18px; }
+
+/* 本体折叠树 */
+.tree { font-size: 13.5px; }
+.trow { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 7px;
+  position: relative; }
+.trow:hover { background: #f1f5f9; }
+.ttw { width: 14px; text-align: center; color: #9aa0aa; font-size: 11px; cursor: pointer;
+  flex: 0 0 auto; }
+.tic { width: 18px; text-align: center; flex: 0 0 auto; }
+.ttl { font-weight: 600; cursor: pointer; }
+.ttl:hover { color: #2563eb; text-decoration: underline; }
+.tcnt { color: #64748b; font-size: 11.5px; background: #eef1f5; border-radius: 999px;
+  padding: 0 8px; margin-left: 5px; }
+.trg { font-size: 11px; color: #94a3b8; letter-spacing: .02em; padding: 3px 6px;
+  border-left: 1.5px solid #e3e8ef; margin-left: 6px; }
+.tgroup .tnode .trow { border-left: 1.5px solid #e3e8ef; margin-left: 6px; }
+.tmore { color: #4f46e5; font-size: 12px; padding: 3px 0; cursor: pointer; }
+.tmore:hover { text-decoration: underline; }
+button.ghost.on { background: #2563eb; color: #fff; }

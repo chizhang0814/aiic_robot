@@ -11,6 +11,7 @@ from typing import Optional
 
 from ..db import Database
 from .packs import ALL_PACKS
+from .tree_groups import TREE_GROUPS, ROOT_MODES
 
 
 def _props_load(v) -> dict:
@@ -157,6 +158,91 @@ class OntologyService:
                             result.append({"via": l["type"], "object": obj})
             frontier = nxt
         return result
+
+    # ---------- 树视图（只读） ----------
+    @staticmethod
+    def _dir_cols(direction: str):
+        """返回 (父节点列, 子节点列)。in：父=to_id 子=from_id；out：父=from_id 子=to_id。"""
+        return ("to_id", "from_id") if direction == "in" else ("from_id", "to_id")
+
+    def _child_ids(self, oid: int, link: str, direction: str, exclude=None) -> list[int]:
+        pcol, ccol = self._dir_cols(direction)
+        rows = self.db.query(
+            f"SELECT {ccol} AS cid FROM links WHERE type=? AND {pcol}=? ORDER BY id",
+            (link, oid))
+        ids = [r["cid"] for r in rows]
+        if exclude:
+            xlink, xdir = exclude
+            xcol = self._dir_cols(xdir)[0]   # 「拥有 xlink」的对象落在父列
+            # 全局作用域有意为之：只要子对象在任意处有此 link 即排除（如「直接活动」=未挂任何任务），
+            # 不限于本子树。
+            xrows = self.db.query(
+                f"SELECT DISTINCT {xcol} AS xid FROM links WHERE type=?", (xlink,))
+            xset = {r["xid"] for r in xrows}
+            ids = [i for i in ids if i not in xset]
+        return ids
+
+    def _subtitle(self, obj: dict) -> str:
+        p, t = obj.get("props", {}), obj["type"]
+        span = f"{p.get('start_date', '')}~{p.get('end_date', '')}"
+        if t == "Activity":
+            return " · ".join(x for x in (p.get("work_date"), p.get("status")) if x)
+        if t == "Leave":
+            return " ".join(x for x in (span, p.get("period")) if x and x != "~")
+        if t == "Trip":
+            return " ".join(x for x in (span, p.get("location")) if x and x != "~")
+        if t == "Task":
+            return p.get("status") or ""
+        return ""
+
+    def _node(self, obj: dict) -> dict:
+        return {"id": obj["id"], "type": obj["type"],
+                "title": obj.get("title"), "subtitle": self._subtitle(obj),
+                "has_children": bool(TREE_GROUPS.get(obj["type"]))}
+
+    def tree_roots(self, mode: str) -> dict:
+        cfg = ROOT_MODES.get(mode)
+        if not cfg:
+            raise ValueError(f"未知根模式: {mode}")
+        top_only = cfg.get("top_only")
+        nodes = []
+        for o in self.query_objects(type=cfg["type"]):
+            if top_only and self._child_ids(o["id"], top_only[0], top_only[1]):
+                continue   # 有上级 → 不是根
+            node = self._node(o)
+            node["badges"] = [{"label": lbl, "n": len(self._child_ids(o["id"], lk, d))}
+                              for (lbl, lk, d) in cfg["badges"]]
+            nodes.append(node)   # has_children 已由 _node 提供
+        return {"root": mode, "nodes": nodes}
+
+    def child_groups(self, oid: int, cap: int = 5) -> dict:
+        obj = self.get_object(oid)
+        if not obj:
+            raise ValueError(f"对象 {oid} 不存在")
+        groups = []
+        for grp in TREE_GROUPS.get(obj["type"], []):
+            label, link, direction = grp[0], grp[1], grp[2]
+            exclude = grp[3].get("exclude_if_has") if len(grp) > 3 else None
+            ids = self._child_ids(oid, link, direction, exclude)
+            items = [self._node(o) for i in ids[:cap] if (o := self.get_object(i)) is not None]
+            groups.append({"label": label, "link": link, "direction": direction,
+                           "count": len(ids), "items": items, "has_more": len(ids) > cap})
+        return {"groups": groups}
+
+    def child_page(self, oid: int, link: str, direction: str,
+                   offset: int = 0, limit: int = 20) -> dict:
+        obj = self.get_object(oid)
+        if not obj:
+            raise ValueError(f"对象 {oid} 不存在")
+        exclude = None
+        for grp in TREE_GROUPS.get(obj["type"], []):   # 复用同组的排除规则
+            if grp[1] == link and grp[2] == direction:
+                exclude = grp[3].get("exclude_if_has") if len(grp) > 3 else None
+                break
+        ids = self._child_ids(oid, link, direction, exclude)
+        items = [self._node(o) for i in ids[offset:offset + limit] if (o := self.get_object(i)) is not None]
+        return {"items": items, "count": len(ids),
+                "has_more": offset + limit < len(ids)}
 
     # ---------- 内部写（被 Action 调用） ----------
     def _create_object(self, p: dict) -> int:

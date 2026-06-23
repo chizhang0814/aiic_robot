@@ -350,6 +350,24 @@ def create_app(bridge: Bridge) -> FastAPI:
                       depth: int = 1, user: str = auth):
         return onto.traverse(oid, link_type, direction, min(depth, 4))
 
+    @app.get("/api/ontology/tree")
+    def onto_tree(root: str = "project", user: str = auth):
+        try:
+            return onto.tree_roots(root)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @app.get("/api/ontology/objects/{oid}/children")
+    def onto_children(oid: int, cap: int = 5, group: str | None = None,
+                      direction: str = "in", offset: int = 0, limit: int = 20,
+                      user: str = auth):
+        try:
+            if group:
+                return onto.child_page(oid, group, direction, offset, limit)
+            return onto.child_groups(oid, cap)
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+
     @app.post("/api/ontology/actions")
     def onto_action(body: ActionIn, user: str = auth):
         try:
