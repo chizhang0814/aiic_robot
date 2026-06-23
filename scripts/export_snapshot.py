@@ -15,7 +15,7 @@ def main() -> None:
     args = ap.parse_args()
     if "postgresql" not in args.src:
         raise SystemExit("--src 必须是生产 PG url")
-    if "postgresql" in args.dst:
+    if "postgresql" in args.dst or "postgres://" in args.dst:
         raise SystemExit("--dst 必须是 SQLite 文件，不能是 PG")
     if os.path.exists(args.dst):
         raise SystemExit(f"目标已存在，先删除：{args.dst}")
