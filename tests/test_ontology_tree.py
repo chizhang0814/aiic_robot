@@ -77,6 +77,26 @@ def test_roots(onto, ids):
     print("[OK] tree_roots 三模式 + top_only + 非法 root")
 
 
+def test_child_groups(onto, ids):
+    g = onto.child_groups(ids["proj"], cap=2)["groups"]
+    by = {x["label"]: x for x in g}
+    assert by["任务"]["count"] == 1 and by["任务"]["direction"] == "in"
+    assert by["参与人"]["count"] == 1
+    assert by["直接活动"]["count"] == 1
+    assert by["直接活动"]["items"][0]["id"] == ids["direct"]
+
+    tg = {x["label"]: x for x in onto.child_groups(ids["task"], cap=2)["groups"]}
+    assert tg["活动"]["count"] == 3 and tg["活动"]["has_more"] is True
+    assert len(tg["活动"]["items"]) == 2
+
+    pg = {x["label"]: x for x in onto.child_groups(ids["zhang"])["groups"]}
+    assert pg["参与项目"]["count"] == 1 and pg["参与项目"]["items"][0]["id"] == ids["proj"]
+    assert pg["请假"]["count"] == 1
+
+    assert onto.child_groups(ids["leave"])["groups"] == []
+    print("[OK] child_groups 分组/计数/封顶/排除/叶子")
+
+
 def run(url: str | None = None) -> None:
     url = url or os.path.join(tempfile.mkdtemp(), "tree.db")
     st = Storage(url)
@@ -85,6 +105,7 @@ def run(url: str | None = None) -> None:
     ids = _seed(onto)
     test_helpers(onto, ids)
     test_roots(onto, ids)
+    test_child_groups(onto, ids)
     st.close()
 
 

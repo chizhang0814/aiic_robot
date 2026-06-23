@@ -213,6 +213,20 @@ class OntologyService:
             nodes.append(node)
         return {"root": mode, "nodes": nodes}
 
+    def child_groups(self, oid: int, cap: int = 5) -> dict:
+        obj = self.get_object(oid)
+        if not obj:
+            raise ValueError(f"对象 {oid} 不存在")
+        groups = []
+        for grp in TREE_GROUPS.get(obj["type"], []):
+            label, link, direction = grp[0], grp[1], grp[2]
+            exclude = grp[3].get("exclude_if_has") if len(grp) > 3 else None
+            ids = self._child_ids(oid, link, direction, exclude)
+            items = [self._node(self.get_object(i)) for i in ids[:cap]]
+            groups.append({"label": label, "link": link, "direction": direction,
+                           "count": len(ids), "items": items, "has_more": len(ids) > cap})
+        return {"groups": groups}
+
     # ---------- 内部写（被 Action 调用） ----------
     def _create_object(self, p: dict) -> int:
         now = time.time()
