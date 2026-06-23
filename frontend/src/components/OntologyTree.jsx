@@ -6,6 +6,9 @@ import { api } from '../api'
 
 gsap.registerPlugin(useGSAP)
 
+// 取数函数注入：默认用 api（GET）；keynote 注入带 demo token 的 fetcher
+export const FetcherCtx = React.createContext(api)
+
 // 尊重系统「减少动态效果」：开启时跳过所有动效，元素直接到位
 const prefersReduced = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -43,6 +46,7 @@ function Node({ id, type, title, subtitle, badges, hasChildren, depth, onPick })
   const [groups, setGroups] = useState(null)   // null=未加载
   const expandable = hasChildren ?? true
   const rowRef = useRef(null)
+  const fetcher = React.useContext(FetcherCtx)
 
   // contextSafe：点击时创建的脉冲动画也纳入清理，卸载后自动失活
   const { contextSafe } = useGSAP({ scope: rowRef })
@@ -60,7 +64,7 @@ function Node({ id, type, title, subtitle, badges, hasChildren, depth, onPick })
     if (!expandable) return
     const nx = !open; setOpen(nx)
     if (nx && groups === null) {
-      const r = await api(`/api/ontology/objects/${id}/children?cap=5`)
+      const r = await fetcher(`/api/ontology/objects/${id}/children?cap=5`)
       setGroups(r.groups)
     }
   }
@@ -87,6 +91,7 @@ function Group({ parent, grp, depth, onPick }) {
   const [items, setItems] = useState(grp.items)
   const [count] = useState(grp.count)
   const [more, setMore] = useState(grp.has_more)
+  const fetcher = React.useContext(FetcherCtx)
 
   const ref = useRef(null)
   const prevLen = useRef(items.length)
@@ -103,7 +108,7 @@ function Group({ parent, grp, depth, onPick }) {
   const showMore = async () => {
     const p = new URLSearchParams({ group: grp.link, direction: grp.direction,
       offset: String(items.length), limit: '20' })
-    const r = await api(`/api/ontology/objects/${parent}/children?` + p.toString())
+    const r = await fetcher(`/api/ontology/objects/${parent}/children?` + p.toString())
     setItems([...items, ...r.items]); setMore(r.has_more)
   }
   if (count === 0) return null
@@ -130,7 +135,8 @@ function Group({ parent, grp, depth, onPick }) {
 function Detail({ oid, onClose, onChanged }) {
   const [d, setD] = useState(null)
   const ref = useRef(null)
-  const reload = () => api('/api/ontology/objects/' + oid).then(setD)
+  const fetcher = React.useContext(FetcherCtx)
+  const reload = () => fetcher('/api/ontology/objects/' + oid).then(setD)
   useEffect(() => { reload() }, [oid])
   // 详情加载后滑入
   useGSAP(() => {
@@ -169,15 +175,16 @@ function Detail({ oid, onClose, onChanged }) {
 }
 
 // 顶层：根模式切换 + 树 + 详情
-export default function OntologyTree({ modes }) {
+export default function OntologyTree({ modes, fetcher }) {
   const [root, setRoot] = useState(modes[0].key)
   const [nodes, setNodes] = useState([])
   const [pick, setPick] = useState(null)
 
-  const load = () => api('/api/ontology/tree?root=' + root).then((r) => setNodes(r.nodes))
+  const load = () => (fetcher || api)('/api/ontology/tree?root=' + root).then((r) => setNodes(r.nodes))
   useEffect(() => { load(); setPick(null) }, [root])
 
   return (
+    <FetcherCtx.Provider value={fetcher || api}>
     <div>
       {modes.length > 1 && (
         <div className="row" style={{ marginBottom: 10 }}>
@@ -194,5 +201,6 @@ export default function OntologyTree({ modes }) {
       </div>
       {pick && <Detail oid={pick} onClose={() => setPick(null)} onChanged={load} />}
     </div>
+    </FetcherCtx.Provider>
   )
 }
