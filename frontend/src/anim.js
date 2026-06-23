@@ -6,6 +6,7 @@ export const reducedMotion = () =>
 // 元素进场：淡入上移
 export function reveal(el) {
   if (!el || reducedMotion()) return
+  gsap.killTweensOf(el)
   gsap.from(el, { opacity: 0, y: 8, duration: 0.3, ease: 'power2.out' })
 }
 

@@ -44,7 +44,7 @@ export default function Dashboard() {
       <div className="cards">
         {CARDS.map(([k, label]) => (
           <div className="card" key={k}>
-            <div className="num" ref={(el) => { numRefs.current[k] = el }}>{d[k]}</div>
+            <div className="num" ref={(el) => { numRefs.current[k] = el }} />
             <div className="label">{label}</div>
           </div>
         ))}
