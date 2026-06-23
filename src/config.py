@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 try:
     from dotenv import load_dotenv
@@ -18,9 +18,9 @@ class Config:
     bot_secret: str
     corpid: str
     admin_userid: str
-    admin_userids: set[str]      # 可触发 admin agent 的全部 userid（含 admin_userid）
-    keynote_demo_token: str      # keynote 只读旁路 token（空=旁路关闭）
     db_path: str
+    admin_userids: set[str] = field(default_factory=set)   # 可触发 admin agent 的全部 userid（含 admin_userid）
+    keynote_demo_token: str = ""                            # keynote 只读旁路 token（空=旁路关闭）
     database_url: str = ""   # 设了就用 Postgres（postgres://…），否则用 db_path 的 SQLite
     # 通讯录同步（管理后台「通讯录同步」的 Secret 或带通讯录权限的自建应用 Secret）
     contacts_secret: str = ""
