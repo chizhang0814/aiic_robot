@@ -48,8 +48,8 @@ function Node({ id, type, title, subtitle, badges, hasChildren, depth, onPick })
   const { contextSafe } = useGSAP({ scope: rowRef })
   const flash = contextSafe(() => {
     if (prefersReduced()) return
-    gsap.fromTo(rowRef.current, { backgroundColor: 'rgba(37,99,235,0.20)' },
-      { backgroundColor: 'rgba(37,99,235,0)', duration: 0.55, ease: 'power2.out',
+    gsap.fromTo(rowRef.current, { backgroundColor: 'rgba(204,120,92,0.22)' },
+      { backgroundColor: 'rgba(204,120,92,0)', duration: 0.55, ease: 'power2.out',
         clearProps: 'backgroundColor' })
   })
 
