@@ -28,7 +28,7 @@ export default function Act1Hook() {
             <div className="kl">{label}</div>
           </div>))}
       </div>
-      <div className="ksrc">数字来自生产库 · /api/dashboard · 这不是 PPT，是已经在跑的系统</div>
+      <div className="ksrc">数字来自本平台运行库 · 实时计数 · 这不是 PPT，是已经在跑的系统</div>
     </section>
   )
 }

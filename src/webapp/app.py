@@ -154,6 +154,9 @@ def create_app(bridge: Bridge) -> FastAPI:
             "media": n("SELECT COUNT(*) c FROM media"),
             "analyses": n("SELECT COUNT(*) c FROM analyses"),
             "jobs": n("SELECT COUNT(*) c FROM jobs WHERE enabled=1"),
+            "objects": n("SELECT COUNT(*) c FROM objects"),
+            "links": n("SELECT COUNT(*) c FROM links"),
+            "activities": n("SELECT COUNT(*) c FROM objects WHERE type='Activity'"),
             "online": bridge.client._connected.is_set(),
             "downtime": st.downtime_windows()[-5:],
         }
