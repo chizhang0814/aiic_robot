@@ -93,6 +93,10 @@ def test_child_groups(onto, ids):
     assert pg["参与项目"]["count"] == 1 and pg["参与项目"]["items"][0]["id"] == ids["proj"]
     assert pg["请假"]["count"] == 1
 
+    # 节点 has_children：项目（可展开）True，请假（叶子）False —— 前端据此决定是否显示箭头
+    assert by["任务"]["items"][0]["has_children"] is True
+    assert pg["请假"]["items"][0]["has_children"] is False
+
     assert onto.child_groups(ids["leave"])["groups"] == []
     print("[OK] child_groups 分组/计数/封顶/排除/叶子")
 

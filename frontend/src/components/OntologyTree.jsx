@@ -59,7 +59,7 @@ function Group({ parent, grp, depth, onPick }) {
         <span className="tcnt">{count}</span>
       </div>
       {items.map((it) => (
-        <Node key={it.id} {...it} badges={null} hasChildren={undefined}
+        <Node key={it.id} {...it} badges={null} hasChildren={it.has_children}
           depth={depth + 1} onPick={onPick} />
       ))}
       {more && (

@@ -197,7 +197,8 @@ class OntologyService:
 
     def _node(self, obj: dict) -> dict:
         return {"id": obj["id"], "type": obj["type"],
-                "title": obj.get("title"), "subtitle": self._subtitle(obj)}
+                "title": obj.get("title"), "subtitle": self._subtitle(obj),
+                "has_children": bool(TREE_GROUPS.get(obj["type"]))}
 
     def tree_roots(self, mode: str) -> dict:
         cfg = ROOT_MODES.get(mode)
@@ -211,8 +212,7 @@ class OntologyService:
             node = self._node(o)
             node["badges"] = [{"label": lbl, "n": len(self._child_ids(o["id"], lk, d))}
                               for (lbl, lk, d) in cfg["badges"]]
-            node["has_children"] = bool(TREE_GROUPS.get(o["type"]))
-            nodes.append(node)
+            nodes.append(node)   # has_children 已由 _node 提供
         return {"root": mode, "nodes": nodes}
 
     def child_groups(self, oid: int, cap: int = 5) -> dict:
