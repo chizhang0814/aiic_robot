@@ -197,6 +197,22 @@ class OntologyService:
         return {"id": obj["id"], "type": obj["type"],
                 "title": obj.get("title"), "subtitle": self._subtitle(obj)}
 
+    def tree_roots(self, mode: str) -> dict:
+        cfg = ROOT_MODES.get(mode)
+        if not cfg:
+            raise ValueError(f"未知根模式: {mode}")
+        top_only = cfg.get("top_only")
+        nodes = []
+        for o in self.query_objects(type=cfg["type"]):
+            if top_only and self._child_ids(o["id"], top_only[0], top_only[1]):
+                continue   # 有上级 → 不是根
+            node = self._node(o)
+            node["badges"] = [{"label": lbl, "n": len(self._child_ids(o["id"], lk, d))}
+                              for (lbl, lk, d) in cfg["badges"]]
+            node["has_children"] = bool(TREE_GROUPS.get(o["type"]))
+            nodes.append(node)
+        return {"root": mode, "nodes": nodes}
+
     # ---------- 内部写（被 Action 调用） ----------
     def _create_object(self, p: dict) -> int:
         now = time.time()

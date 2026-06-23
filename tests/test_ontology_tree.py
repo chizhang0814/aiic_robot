@@ -55,6 +55,28 @@ def test_helpers(onto, ids):
     print("[OK] _child_ids 方向/排除 + _subtitle")
 
 
+def test_roots(onto, ids):
+    proj = onto.tree_roots("project")
+    assert proj["root"] == "project"
+    p = next(n for n in proj["nodes"] if n["id"] == ids["proj"])
+    badges = {b["label"]: b["n"] for b in p["badges"]}
+    assert badges == {"任务": 1, "活动": 4, "人": 1}, badges   # 4 = 3 挂任务 + 1 直接
+    assert p["has_children"] is True
+
+    dept = onto.tree_roots("dept")
+    rootids = [n["id"] for n in dept["nodes"]]
+    assert ids["dept"] in rootids and ids["sub"] not in rootids   # 二组有上级，不是根
+    d = next(n for n in dept["nodes"] if n["id"] == ids["dept"])
+    bd = {b["label"]: b["n"] for b in d["badges"]}
+    assert bd == {"成员": 1, "子部门": 1}, bd
+
+    try:
+        onto.tree_roots("nope"); assert False
+    except ValueError:
+        pass
+    print("[OK] tree_roots 三模式 + top_only + 非法 root")
+
+
 def run(url: str | None = None) -> None:
     url = url or os.path.join(tempfile.mkdtemp(), "tree.db")
     st = Storage(url)
@@ -62,6 +84,7 @@ def run(url: str | None = None) -> None:
     onto.register_packs()
     ids = _seed(onto)
     test_helpers(onto, ids)
+    test_roots(onto, ids)
     st.close()
 
 
