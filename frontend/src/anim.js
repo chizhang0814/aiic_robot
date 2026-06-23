@@ -1,4 +1,7 @@
 import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+
+gsap.registerPlugin(ScrollTrigger)
 
 export const reducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -17,4 +20,17 @@ export function countUp(el, to) {
   const obj = { v: 0 }
   gsap.to(obj, { v: to, duration: 0.9, ease: 'power2.out',
     onUpdate: () => { el.textContent = String(Math.round(obj.v)) } })
+}
+
+// 幕进场：滚动到该幕时，子元素 stagger 淡入上移（reduced-motion 直接到位）
+export function actReveal(sectionEl) {
+  if (!sectionEl) return
+  const items = sectionEl.querySelectorAll('[data-reveal]')
+  if (reducedMotion()) { gsap.set(items, { opacity: 1, y: 0 }); return }
+  gsap.set(items, { opacity: 0, y: 16 })
+  ScrollTrigger.create({
+    trigger: sectionEl, start: 'top 70%',
+    onEnter: () => gsap.to(items, { opacity: 1, y: 0, duration: 0.5,
+      stagger: 0.08, ease: 'power2.out' }),
+  })
 }
