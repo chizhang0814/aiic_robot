@@ -1,111 +1,125 @@
-# 发布会展示页(Keynote)— 设计（第二期）
+# 发布会展示页(Keynote)— 设计 v2「活舞台」（第二期）
 
-**日期:** 2026-06-24
-**状态:** 已批准（待写实现计划）
-**前置:** 第一期 Anthropic 风格重塑已合并；本设计的事实底座与故事主线见 `docs/superpowers/research/2026-06-24-platform-vs-foundry-and-keynote-mainline.md`。
+**日期:** 2026-06-24（v2 修订）
+**状态:** 已批准（待更新实现计划）
+**前置:** 第一期 Anthropic 风格重塑已合并；事实底座与故事见 `docs/superpowers/research/2026-06-24-platform-vs-foundry-and-keynote-mainline.md`。
+
+## v2 缘起（与 v1 的根本区别）
+
+v1 做成了「带动效的 PPT」——每一幕用**文字解说**故事（自顶/自底向上两栏文字、机制 ①②③④），只有本体树是真的「在做」。用户的要求是：**UI 本身要把逻辑和故事演出来**，媒介即信息。一个讲「本体从对话里长出来」的页面，就应当让观众**亲眼看着一条真实日报长成本体**。
+
+**v2 = 整页一块不断生长的「活舞台」**（用户选 A）。不再分章；页面就是那条故事的现场演示。
 
 ## 目标
 
-做一个**独立的全屏滚动叙事 keynote 页**，用一条真实日报为线索，当众演示「员工一句话 → LLM 抽取 → Action/审批 → 长进一张活的本体树」，并以 Palantir Foundry 为权威坐标系，讲清「自顶向下从数据集建模 vs 自底向上从对话生长」这一差异化命题。投屏用、也可日常打开。
-
-## 已定决策（brainstorm 锁定）
-
-1. 主交互：**全屏滚动叙事**（GSAP ScrollTrigger 分章）+ 右侧锚点 rail + 键盘 ↑↓/空格跳章。
-2. 演示库承载：**生产导出的 SQLite 只读快照** + seeder 补的 demo 子图。
-3. 人名：**真人真名**（内部场合）；seeder 补的边显式标「合成种子」。
-4. 对标幕：**点名 Palantir/Foundry**，作致敬 + 对照（研究已焊死可对抗）。
-5. 时间轴：**真实锚点 + 种子填连续**。
-6. 真实数据章节免登录：**keynote 页内置 demo 只读 token**。
-7. admin agent：**修 `_is_admin_command` 支持多 admin userid + 跑一次真机 gated 闭环取证**，使第三幕可讲「真机用过」。
+一块全屏舞台：真实日报消息逐条流入 → 被抽取成带类型的节点、有秩序地**落位**进结构化版式、画出带标签的关系 → 经 Action/提案/审批/审计**当众生长**成一张本体。以 Palantir Foundry 为坐标系（自顶向下 vs 自底向上）作浮层对照。投屏用、可控场。
 
 ## 非目标（YAGNI）
 
-- 不改业务逻辑、不改本体引擎/抽取链路。
-- keynote 页**强制 dark 全屏**，不接第一期的 ☀/🌙 主题切换（避免叙事被打断）。
-- 不做 CMS/可编辑幕；幕内容硬编码在组件里（含真实日报原文与 demo 标注）。
-- rnd 第五幕只做「展望性骨架」示意，不写入任何 rnd 数据/不做 rnd UI。
-- 不改生产数据；seeder 只对**演示 SQLite 快照**生效，绝不对生产 PG 跑。
+- 不分章节、不做滚动叙事壳（删 v1 的 5 个文字幕 + 滚动/锚点）。
+- 不做力导向「一团点连线」——生长是**结构化落位**（项目分列 + 带标签关系），尊重既定审美。
+- 不在现场跑真实 LLM 抽取（延迟/失败风险）——用**确定性脚本回放**真实数据。
+- 不改业务逻辑/后端/数据；seeder 只对演示 SQLite 快照、带生产护栏。
+- rnd 仅作「展望性骨架」浮层示意，零数据零 UI。
 
-## 范围拆解
+## 已定决策（沿用第二期 brainstorm + v2）
 
-主交付 = keynote 页；3 个使能件先行（seeder / demo token / admin 修复）。每件可独立交付与验证。
+主交互=**时间线播放(自动节拍 + 主持人控制)**；演示库=SQLite 快照 + seeder；真人真名；点名 Palantir(致敬+对照)；真实锚点+种子填连续；demo 只读 token；admin 多 userid（措辞按取证完成度）。
 
 ## 架构
 
-### 1. 路由与外壳
+### 1. 形态与驱动：单舞台 + 时间线播放器
 
-- 新增 `frontend/src/pages/Keynote.jsx`，在 `App.jsx` 注册路由 `#/keynote`，**不进侧栏**（仅靠 URL 直达）。它在 `Guard` 之外或之内？——放在 `Guard` 内（需登录态进入后台才可达），但页内**真实数据调用走 demo 只读 token**，与登录态解耦，便于投屏机直接打开。
-- 进入 keynote 时强制 `data-theme="dark"`（组件挂载设、卸载恢复用户原偏好），继承第一期设计令牌（暖咖底/奶油字/珊瑚橙/Source Serif 4）。
+- 新增 `frontend/src/pages/Keynote.jsx` —— 一块全屏 dark 舞台，路由 `#/keynote`（不进侧栏、登录态进入），挂载强制 `data-theme="dark"`、卸载恢复。
+- **播放器**：一条 GSAP timeline 编排所有事件；自动按节拍前进，主持人控制：`空格`=播放/暂停、`→`=下一事件、`←`=上一事件、`数字键/锚点`=跳到某段、`+/-`=调速、`Esc`=退出。底部一条进度/分段指示。
+- 取代 v1 的 ScrollTrigger 滚动；改用 timeline 的 seek/play/pause。
 
-### 2. 滚动叙事机制（`anim.js` 扩展 + Keynote 内部）
+### 2. 版式：三区（结构化生长，非散点）
 
-- 复用已装 `gsap` + `@gsap/react` + `ScrollTrigger`（需 `gsap.registerPlugin(ScrollTrigger)`）。
-- 每幕 = 一个全屏 `section`；用 ScrollTrigger 对每幕做进场（pin 可选 + scrub 驱动幕内元素 reveal/stagger/countUp）。
-- 右侧**锚点 rail**：5 个点，高亮当前幕、点击 `scrollIntodown` 平滑跳转；当前幕由 ScrollTrigger 的 `onToggle`/`onEnter` 更新。
-- **键盘导航**：↑↓ / 空格 在幕之间跳（维护 `currentAct` 索引，scrollTo 对应 section）；Esc 退出回 `#/`。
-- **reduced-motion 降级**：`prefersReduced()` 为真时**不注册 ScrollTrigger pin/scrub**，页面退化为静态堆叠分屏（每幕直接到终态、可正常滚动），KPI 直接显示终值。沿用第一期守卫范式。
+```
+┌─────────────┬──────────────────────────────┬───────────────┐
+│ 消息流(左栏) │        本体生长区(中央)          │ Action/审计(右)│
+│ 真实日报逐条 │  项目分列；节点掉落落位+带标签关系 │ 提案卡/批准/审计│
+└─────────────┴──────────────────────────────┴───────────────┘
+```
+- **左栏**：真实入站消息逐条浮现（who/userid/date/text），当前消息高亮。
+- **中央**：项目铺成若干列；事件播到时，对应项目列高亮，新节点（Activity/Person/Blocker）从消息句子里**升起→掉落**到该列下，画出**带标签的关系连接**（activity_by/works_on/activity_raises…）。复用本体树的视觉语汇（图标/令牌/缩进），但布局是「项目列 + 落位」。
+- **右栏**：Action 面板——提案卡（灰 proposed → 批准脉冲 → 实 applied）、审计行逐条滚出（apply/approve + actor/reason）。
 
-### 3. 取数层 `KeynoteData`
+### 3. 回放引擎 + 数据（确定性脚本）
 
-- 新增轻组件/hook：用内置 demo 只读 token 调 `/api/ontology/tree?root=project`、`/api/ontology/objects/{id}/children`、`/api/dashboard`。
-- **快照兜底**：把演示所需数据预导出为静态 JSON（随构建打包，如 `frontend/src/keynote/snapshot.json`）；运行时优先打活 API，**失败（PG 不可达/断网/超时）则回退快照 JSON**，保证现场不翻车。第四幕的 `OntologyTree` 通过一个可注入 `fetcher` 的方式，让它在 keynote 里走「token + 兜底」而非默认 `api()`（最小改动：给 OntologyTree 增加一个可选 `fetcher` prop，默认仍用现有 `api`）。
+- 新增 `frontend/src/keynote/replay.json` —— **从真实生产数据编排的有序事件流**。事件 schema：
+```
+{
+  "kpi": { "objects": <n>, "links": <n>, "activities": <n> },     // 开场 count-up
+  "projects": [ { "key": "稳定支持二期", "label": "稳定支持二期" }, ... ],  // 中央列
+  "events": [
+    {
+      "msg":   { "who": "冯帅", "userid": "ZhangChi01", "date": "06-17",
+                 "text": "整合机场地图表，下午和张弛联调表结构" },
+      "spans": [ { "text": "整合机场地图表", "type": "Activity" },
+                 { "text": "张弛", "type": "Person" } ],           // 句子里高亮的片段
+      "adds":  [ { "type": "Activity", "title": "整合机场地图表",
+                   "project": "稳定支持二期", "by": "冯帅",
+                   "rel": "activity_about", "demo": false } ],     // 落位的节点 + 关系标签 + 真机/种子标
+      "proposal": { "label": "新项目候选「稳定支持二期」", "decide": "确认为正式项目" }, // 可选
+      "audit": [ "apply create_object Activity", "approve propose#12 by 管理员" ],     // 可选
+      "overlay": "foundry"                                          // 可选：本事件触发某浮层
+    }
+  ]
+}
+```
+- 事件按序播放；每个事件驱动一段 timeline：消息浮现 → spans 高亮 → adds 升起落位 → 关系画线 → proposal（如有）灰→批准→实 → audit 滚出。
+- **数据真实性**：`replay.json` 由实现期**从真实 inbound_raw 消息 + demo 库真实对象**编排（人工策展 6–10 条，保证真实且节奏好）；seeder 补的边在 `adds.demo=true` 标「合成种子」，真机捕获标「真机捕获」。
+- `replay.js` —— 加载/校验 replay.json（引用的对象类型/关系类型须存在于 packs；project key 须在 projects 列），导出给 Stage 播放。
 
-### 4. 幕组件（每幕一文件，置于 `frontend/src/keynote/`）
+### 4. 叠层（浮层，非章节）
 
-- `Act1Hook.jsx`：真实日报原文逐字 reveal + 问句 + Dashboard 真机 KPI countUp（48/56/22，取自 `/api/dashboard` 或快照）。
-- `Act2Coordinates.jsx`：Foundry 官方金句立框架 + 左右双栏（自顶向下 vs 自底向上）。点名 Palantir。
-- `Act3Mechanism.jsx`：日报→抽取→Action(apply/propose)→批准写回的流程动画；一张提案卡 灰→脉冲→实；只讲 ontology 的 propose/decide 一条审批主线。
-- `Act4LiveTree.jsx`：挂 `OntologyTree`（注入 keynote fetcher），以 Project #34 展开；真机/种子双色角标；卡点链走 人→活动(activity_raises)→卡点，**不展开 Task「卡点」分组**。
-- `Act5Roadmap.jsx`：rnd PACK 骨架示意（显式标「展望性骨架/非真实数据」）+ 结语「先有人说话，就有本体」。
-- `Keynote.jsx`：编排 5 幕 + rail + 键盘 + dark 强制 + reduced-motion 分支。
+在舞台持续生长之上，于脚本指定事件淡入/淡出：
+- **开场**：钩子标语 +「数字来自本平台运行库」KPI count-up（objects/links/activities，走 `keynoteGet('/api/dashboard')` + 快照兜底）。
+- **Foundry 对照**：一次性注解浮层——左「数据集列**向上**映射进固定 schema(dataset≈对象/column≈属性/join≈关系)」、右「对话**向下**长出节点」；看完化开、舞台继续。引官方金句（digital twin / decisions not data）。
+- **路线**：近尾声「换个 PACK」浮层，rnd 骨架（标「展望性骨架 · 非真实数据」）。
+- **收束**：「先有人说话，就有本体。」
 
-### 5. 使能件 A：demo seeder
+### 5. 诚信红线（写死，沿用 v1 调研结论）
 
-- 新增脚本（如 `scripts/seed_keynote_demo.py`），对**演示 SQLite 快照库**用 `OntologyService.apply_action` 补：
-  - `works_on`：给 #34 补 2–4 条（真实在编 Person → #34）。
-  - 跨天 `Activity`：约 3 条挂 Task#37（work_date 连续、`activity_by`→真实人、`activity_about`→#34）。
-  - `Blocker` 1 条（text='验收材料缺第三方测评报告', status='open'）+ `activity_raises`（Activity→Blocker）。
-  - 每条 create/add_link 传 `source='demo'` + `props.demo=true`（现库 source 全 NULL，零误伤）。
-- **安全护栏**：脚本启动即校验目标库 URL 不是生产（参照 `test_pg.py` 的 `_guard_not_prod` 思路），是生产则拒绝运行。
-- 前端据 `props.demo===true` 给节点打「合成种子」角标，否则「真机捕获」。
+- admin 第三类叙事：未完成真机取证则只讲「架构/代码/本地+Web 已验证」，不讲「真机用过批准 N」。
+- 卡点链走 人→活动(activity_raises)→卡点（真机 blocker_on=0）。
+- merge 讲「关系重指向并删除」，语义判断挂 dedup 而非 merge。
+- seeder 补的节点/边显式「合成种子」角标；真机抽取的标「真机捕获」。
 
-### 6. 使能件 B：demo 只读 token
+### 6. 留用 vs 重做
 
-- **方案定为 env 旁路**（最小、最不侵入）：webapp 的 `auth` 依赖在判定失败前，先检查请求头 `X-Demo-Token`，命中 env `KEYNOTE_DEMO_TOKEN`（非空）则**仅对 keynote 用到的只读 GET 端点**（`/api/dashboard`、`/api/ontology/tree`、`/api/ontology/objects/{id}`、`/api/ontology/objects/{id}/children`）放行、返回一个固定只读主体名（如 `demo`）。写端点与其它端点不走此旁路。`KEYNOTE_DEMO_TOKEN` 未设置时旁路完全关闭。
-- token 值通过构建期 env 注入前端（`import.meta.env.VITE_KEYNOTE_DEMO_TOKEN`），不硬编码进仓库；前端在 keynote 取数时带 `X-Demo-Token` 头。
+- **留用（已在 feat/keynote-showcase 实现）**：`keynote/data.js`(keynoteGet+snapshot 兜底)、demo seeder、demo token 旁路、dashboard 真实计数、暗色设计令牌、`anim.js` 的 reducedMotion/countUp、本体真实数据与 snapshot.json。
+- **重做/删除**：删 `keynote/Act1..Act5`、删 v1 的滚动壳/锚点；`anim.js` 的 `actReveal`(ScrollTrigger)不再用（可保留不引用或移除）。
+- **新增**：`Stage.jsx`（播放器 + 三区版式 + 生长动画）、`replay.json` + `replay.js`、overlay 子组件（Hook/FoundryContrast/Roadmap/Closing）。`Keynote.jsx` 改为挂 Stage。
 
-### 7. 使能件 C：admin 多 userid 修复 + 取证
+### 7. 取数与兜底
 
-- 改 `src/main.py` 的 `_is_admin_command`：把单一 `config.admin_userid` 等值匹配改为**集合包含**（新增 `config.admin_userids`，由 env `ADMIN_USERIDS=ZhangChi,ZhangChi01` 解析；保留旧 `ADMIN_USERID` 向后兼容并并入集合）。
-- 改完用 `ZhangChi01` 发一条管理指令，真机跑通 gated → `agent_actions` → 认领执行，留下审计记录（人工一次性验证，非自动化测试范畴）。
-- 据此把第三幕 admin 措辞定为「真机已验证」；**若该取证未完成，则第三幕严格用「架构/代码/本地+Web 已验证」口径**，spec 把这条作为硬约束写死。
+- 开场 KPI 与（可选）真实树仍走 `keynoteGet`（demo token + snapshot 兜底）。
+- 舞台主体走 `replay.json`（静态打包，零网络依赖，现场最稳）。
 
 ## 数据流
 
 ```
-keynote 页(dark) ──demo token──> GET /api/dashboard           → Act1 KPI countUp
-                 ──demo token──> GET /api/ontology/tree+children → Act4 OntologyTree
-活 API 失败 ───────────────────> snapshot.json 兜底
-演示库 = 生产导出 SQLite 快照 + seeder demo 子图(source=demo)
+replay.json(真实消息编排) ──> Stage timeline ──> 逐事件生长动画
+/api/dashboard(keynoteGet+快照) ──> 开场 KPI count-up
+演示库 = 生产导出 SQLite 快照 + seeder demo 子图（仅供 replay 编排取真值/真机标）
 ```
 
 ## 错误处理 / 边界
 
-- 活 API 不可达 → 快照 JSON 兜底（Act1/Act4 都有兜底数据）。
-- reduced-motion → 静态分屏、无 pin/scrub、KPI 直显终值。
-- 中文衬线大字投屏：实现期做一次真实投屏目视；不达标则为 keynote 单引一款中文衬线（思源宋体子集）。
-- demo token 仅放行只读 GET；写端点不受影响。
-- seeder 误指生产 → 启动护栏拒绝。
+- `prefers-reduced-motion`：舞台直接呈现**生长完成的终态**（节点全部落位、消息全列出、审计全显示），播放器仍可逐事件跳（跳切无补间）。KPI 直显终值。
+- replay.json 缺失/损坏：Stage 显示空态提示并不崩（校验失败列出问题事件）。
+- KPI 活 API 不可达 → snapshot 兜底；舞台主体不依赖网络。
+- 中文衬线大字投屏：实现期目视，不达标引思源宋体子集。
 
 ## 测试 / 验收
 
-- 前端：`npm run build` 通过；`#/keynote` 滚动叙事、锚点、键盘跳章正常；reduced-motion 降级为静态分屏；第四幕 OntologyTree 用 demo token 取到数据并展开 #34、双色角标正确。
-- 后端：
-  - demo token 只读旁路单测（断言脚本风格）：带 token GET 放行、写端点仍拒绝、错误 token 拒绝。
-  - seeder 在临时 SQLite 上跑出预期 works_on/Activity/Blocker/activity_raises，且 `props.demo=true`/`source='demo'`；生产护栏命中即拒绝。
-  - **跨后端 `query_objects(q=)` parity 测试**固化（SQLite/PG 等价；PG 不可达则 skip）——keynote 唯一触到双后端分叉的只读路径。
-- admin：`_is_admin_command` 多 userid 单测（集合命中/未命中/group 排除）；真机闭环一次性人工取证（若做）。
+- 后端：v1 已建测试（admin/demo token/seeder/parity/ontology）继续通过，无新增后端逻辑。
+- 前端：`npm run build` 通过；`replay.js` 校验（引用类型/关系/项目合法）有一个 Node 可跑的轻校验或构建期断言；`#/keynote` 播放/暂停/前后/跳段/调速正常；reduced-motion 降级为终态；完整演示一遍真实消息流→本体长成、提案批准、审计滚出；Foundry 浮层与收束出现。
+- 人工：真实投屏目视（节奏、衬线大字、列式生长不糊、双色角标）。
 
 ## 落地范围
 
-单个实现计划可覆盖：3 使能件（seeder / demo token / admin 修复）+ keynote 页（取数层 + 5 幕 + 滚动编排）+ 测试。演示 SQLite 快照由实现期从生产导出一次。
+单个（修订）实现计划覆盖：删 v1 幕/壳 → 新增 Stage + replay 引擎 + overlays → 编排 replay.json（实现期从真实数据）→ 校验 + 构建 + 真机彩排。后端使能件已就绪、无需重做。
