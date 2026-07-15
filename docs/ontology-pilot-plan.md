@@ -1,5 +1,10 @@
 # Ontology 试点改造计划（work-tracking → 型号研制可延伸）
 
+> 状态（2026-07-03）：本文是早期试点计划和设计依据，方向仍保留；但 P0-P4 在当前代码中已经大多落地
+> （Postgres/migration、`OntologyService`、objects/links/action_log、抽取入库、提案审批、Ontology UI、查询 Agent）。
+> 后续开发不要按第 8 节重复建设，当前执行方案以
+> `docs/roadmap/sovereign-ontology-mvp.md` 为准。
+
 > 目标：在现有系统之上引入一个**通用的 Ontology 语义层**（对象 / 关系 / Action / 治理 + 审计），
 > 存储切到 **Postgres**，模型从"员工日报-项目跟踪"起步，但对象/关系体系**现在就设计成可向
 > 科研/型号研制/飞机设计延伸**（需求↔部件↔试验↔变更↔人）。本试点验证的是"ontology 这套模式"，
